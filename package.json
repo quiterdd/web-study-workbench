@@ -12,6 +12,7 @@
     "build:firefox": "wxt build -b firefox",
     "zip": "wxt zip",
     "zip:firefox": "wxt zip -b firefox",
+    "sign:firefox": "node scripts/sign-firefox.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -31,6 +32,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^5.8.0",
     "vitest": "^5.1.2",
+    "web-ext": "^10.10.0",
     "wxt": "^0.21.5"
   }
 }

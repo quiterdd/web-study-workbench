@@ -78,13 +78,27 @@ jobs:
       - name: Package Firefox ZIP
         run: npm run zip:firefox
 
+      - name: Sign Firefox XPI via Mozilla AMO (Optional)
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          AMO_CHANNEL: ${{ vars.AMO_CHANNEL || 'unlisted' }}
+        run: |
+          if [ -n "$AMO_JWT_ISSUER" ] && [ -n "$AMO_JWT_SECRET" ]; then
+            npm run sign:firefox -- --skip-build
+          else
+            echo "AMO_JWT_ISSUER / AMO_JWT_SECRET not set; skipping automatic Firefox .xpi signing."
+          fi
+
       - name: List release artifacts
-        run: ls -lh .output/*.zip
+        run: ls -lh .output/*.zip .output/signed/*.xpi 2>/dev/null || ls -lh .output/*.zip
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          fail_on_unmatched_files: false
           files: |
             .output/*-chrome.zip
             .output/*-firefox.zip
+            .output/signed/*.xpi

@@ -52,9 +52,13 @@ npm run build
 3. 点击 **临时载入附加组件**，选中 `.output/firefox-mv2/manifest.json`。
 
 **Firefox 手机端（Firefox for Android）**
-- **方式 A（推荐，正式使用）**：将 `*-firefox.zip` 提交至 [Mozilla Add-ons (AMO)](https://addons.mozilla.org/) 审核（或选择自签名分发 Unlisted XPI）后，即可在 Firefox for Android 扩展商店或直接打开 `.xpi` 安装。
-- **方式 B（Firefox Nightly 自定义合集）**：在 AMO 创建自定义扩展合集并将本扩展加入合集，在手机端 Firefox Nightly 的「设置 → 关于 Firefox Nightly」连续点击 Logo 5 次开启调试模式后，填入自定义合集 ID 即可安装使用。
-- **方式 C（桌面模拟验收）**：在桌面浏览器按 `F12` 开启设备模拟器（`Ctrl + Shift + M`，宽度 `< 640px`），即可体验底部安全区划词栏与底部半屏抽屉。
+- **方式 A（最推荐：一键自动签名 `.xpi`）**：
+  1. 前往 [Mozilla AMO API 密钥页](https://addons.mozilla.org/developers/addon/api/key/) 生成 `JWT issuer` 与 `JWT secret`。
+  2. 复制 [.env.example](./.env.example) 为 `.env.local`（已被 `.gitignore` 忽略，不会上传仓库），填入上述两个密钥。
+  3. 在终端执行 `npm run sign:firefox`，1~3 分钟后即可在 `.output/signed/` 下直接拿到签名好的 `.xpi` 文件。
+  4. 传到安卓手机，在手机版 Firefox（设置 → 关于 Firefox 连续点击 Logo 5 次开启调试 → 扩展页选择 **从文件安装附加组件**）选中 `.xpi` 安装即可。
+  - **GitHub Actions 自动发版签名**：在 GitHub 仓库的 `Settings → Secrets and variables → Actions` 中添加 `AMO_JWT_ISSUER` 与 `AMO_JWT_SECRET` 后，每次推送 `v*` Tag 时 CI 会自动签出 `.xpi` 并附带在 GitHub Release 中。
+- **方式 B（桌面模拟验收）**：在桌面浏览器按 `F12` 开启设备模拟器（`Ctrl + Shift + M`，宽度 `< 640px`），即可体验底部安全区划词栏与底部半屏抽屉。
 
 ---
 
@@ -120,6 +124,9 @@ npm run build:firefox
 # 打包发布用 ZIP（输出至 .output/）
 npm run zip
 npm run zip:firefox
+
+# 自动签名 Firefox .xpi（需配置 .env.local 中的 AMO_JWT_ISSUER / AMO_JWT_SECRET）
+npm run sign:firefox
 ```
 
 ---
