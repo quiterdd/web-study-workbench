@@ -13,12 +13,13 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { extractDomain, startAIStream } from '@/core';
-import type { AnkiCard, NoteStatus, StudyNote } from '@/types';
+import { extractDomain, getStatusLabel, startAIStream, t } from '@/core';
+import type { AnkiCard, Locale, NoteStatus, StudyNote } from '@/types';
 import { STATUS_META_LIST, STATUS_META_MAP } from '../content/statusMeta';
 
 export interface NoteCardProps {
   note: StudyNote;
+  locale: Locale;
   aiEnabled?: boolean;
   onUpdateNote: (
     id: string,
@@ -44,6 +45,7 @@ function formatDateTime(ts: number): string {
 
 export function NoteCard({
   note,
+  locale,
   aiEnabled = false,
   onUpdateNote,
   onDeleteNote,
@@ -222,7 +224,7 @@ export function NoteCard({
                 className={`h-2 w-2 rounded-full ${active ? 'bg-current' : meta.dotClass}`}
                 aria-hidden="true"
               />
-              {meta.label}
+              {getStatusLabel(locale, meta.value, false)}
             </button>
           );
         })}
@@ -230,7 +232,7 @@ export function NoteCard({
         {hasAnkiCard && (
           <span className="ml-auto inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
             <Layers className="h-3 w-3" aria-hidden="true" />
-            已制 Anki 卡片
+            {t(locale, 'card.ankiBadge')}
           </span>
         )}
       </div>
@@ -244,7 +246,7 @@ export function NoteCard({
       <div className="mt-3">
         <div className="flex items-center justify-between">
           <label className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            学习批注
+            {t(locale, 'card.commentLabel')}
           </label>
           {commentDirty && (
             <button
@@ -253,7 +255,7 @@ export function NoteCard({
               className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2.5 py-0.5 text-xs font-medium text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
             >
               <Check className="h-3 w-3" aria-hidden="true" />
-              保存批注
+              {t(locale, 'card.saveComment')}
             </button>
           )}
         </div>
@@ -270,7 +272,7 @@ export function NoteCard({
               void handleSaveComment();
             }
           }}
-          placeholder="记录你的理解、疑问解答或行动项…（Ctrl+Enter 保存）"
+          placeholder={t(locale, 'card.commentPlaceholder')}
           className="mt-1.5 w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-slate-500"
         />
       </div>
@@ -306,14 +308,14 @@ export function NoteCard({
                 void handleAddTag();
               }
             }}
-            placeholder="+ 标签"
+            placeholder={t(locale, 'card.addTagPlaceholder')}
             className="w-24 rounded-md border border-dashed border-slate-300 bg-transparent px-2 py-0.5 text-xs text-slate-800 placeholder:text-slate-400 focus:w-32 focus:border-slate-500 focus:outline-none dark:border-slate-700 dark:text-slate-100"
           />
           {tagInput.trim() && (
             <button
               type="button"
               onClick={() => void handleAddTag()}
-              aria-label="确认添加标签"
+              aria-label={t(locale, 'card.addTagPlaceholder')}
               className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
             >
               <Plus className="h-3 w-3" aria-hidden="true" />
@@ -331,7 +333,7 @@ export function NoteCard({
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
           >
             <Layers className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
-            <span>Anki 记忆卡片（正面 / 背面）</span>
+            <span>{t(locale, 'card.ankiSection')}</span>
             {ankiOpen ? (
               <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
@@ -352,7 +354,9 @@ export function NoteCard({
                 ) : (
                   <Sparkles className="h-3 w-3" aria-hidden="true" />
                 )}
-                {aiCardLoading ? 'AI 提炼中…' : 'AI 一键制卡'}
+                {aiCardLoading
+                  ? t(locale, 'card.aiMakingCard')
+                  : t(locale, 'card.aiMakeCard')}
               </button>
             )}
 
@@ -361,7 +365,7 @@ export function NoteCard({
               onClick={handlePrefillAnki}
               className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
             >
-              从原文与批注填充
+              {t(locale, 'card.prefillAnki')}
             </button>
           </div>
         </div>
@@ -376,7 +380,7 @@ export function NoteCard({
           <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
             <div>
               <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                正面（问题 / 提示）
+                {t(locale, 'card.ankiFrontLabel')}
               </label>
               <textarea
                 rows={2}
@@ -385,14 +389,14 @@ export function NoteCard({
                   setAnkiFront(e.target.value);
                   setAnkiDirty(true);
                 }}
-                placeholder="默认导出时使用「原文引用 + 网页标题」"
+                placeholder={t(locale, 'card.ankiFrontPlaceholder')}
                 className="mt-1 w-full resize-y rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950/50 dark:text-slate-100 dark:focus:border-indigo-500"
               />
             </div>
 
             <div>
               <label className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                背面（答案 / 解释）
+                {t(locale, 'card.ankiBackLabel')}
               </label>
               <textarea
                 rows={2}
@@ -401,7 +405,7 @@ export function NoteCard({
                   setAnkiBack(e.target.value);
                   setAnkiDirty(true);
                 }}
-                placeholder="默认导出时使用「批注内容」"
+                placeholder={t(locale, 'card.ankiBackPlaceholder')}
                 className="mt-1 w-full resize-y rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950/50 dark:text-slate-100 dark:focus:border-indigo-500"
               />
             </div>
@@ -413,7 +417,7 @@ export function NoteCard({
                   onClick={() => void handleClearAnki()}
                   className="rounded-lg px-2.5 py-1 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                 >
-                  清空卡片
+                  {t(locale, 'card.clearCard')}
                 </button>
               )}
               <button
@@ -427,7 +431,7 @@ export function NoteCard({
                 }`}
               >
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                {ankiDirty ? '保存卡片' : '已同步'}
+                {ankiDirty ? t(locale, 'card.saveCard') : t(locale, 'card.cardSynced')}
               </button>
             </div>
           </div>

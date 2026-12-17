@@ -7,8 +7,13 @@ import {
   Square,
   X,
 } from 'lucide-react';
-import { startAIStream, type ActiveAIStreamHandle } from '@/core';
-import type { NoteAnchor, NoteStatus } from '@/types';
+import {
+  getStatusLabel,
+  startAIStream,
+  t,
+  type ActiveAIStreamHandle,
+} from '@/core';
+import type { Locale, NoteAnchor, NoteStatus } from '@/types';
 import { computeFloatingPosition, type ViewportRect } from './positioning';
 import { STATUS_META_LIST } from './statusMeta';
 
@@ -19,6 +24,7 @@ export interface ToolbarProps {
   anchorRect: ViewportRect | null;
   isMobile: boolean;
   aiEnabled: boolean;
+  locale: Locale;
   onCreateHighlight: (status: NoteStatus, comment?: string) => void;
   onDismiss: () => void;
 }
@@ -33,6 +39,7 @@ export function Toolbar({
   anchorRect,
   isMobile,
   aiEnabled,
+  locale,
   onCreateHighlight,
   onDismiss,
 }: ToolbarProps) {
@@ -169,12 +176,14 @@ export function Toolbar({
         <div className="flex items-center gap-1">
           {STATUS_META_LIST.map((meta) => {
             const isSelected = isExpanded && selectedStatus === meta.value;
+            const fullLabel = getStatusLabel(locale, meta.value, false);
+            const shortLabel = getStatusLabel(locale, meta.value, true);
             return (
               <button
                 key={meta.value}
                 type="button"
-                title={`标记为「${meta.label}」`}
-                aria-label={`标记为${meta.label}`}
+                title={t(locale, 'toolbar.markAs', { label: fullLabel })}
+                aria-label={t(locale, 'toolbar.markAs', { label: fullLabel })}
                 onClick={() => {
                   if (isExpanded) {
                     setSelectedStatus(meta.value);
@@ -192,7 +201,7 @@ export function Toolbar({
                   className={`h-2.5 w-2.5 shrink-0 rounded-full ${meta.dotClass}`}
                   aria-hidden="true"
                 />
-                <span>{meta.shortLabel}</span>
+                <span>{shortLabel}</span>
               </button>
             );
           })}
@@ -201,8 +210,8 @@ export function Toolbar({
         <div className="flex items-center gap-1 border-l border-slate-200 pl-1.5 dark:border-slate-700">
           <button
             type="button"
-            title="写批注"
-            aria-label="快速写批注"
+            title={t(locale, 'toolbar.note')}
+            aria-label={t(locale, 'toolbar.note')}
             onClick={() => {
               stopStream();
               setPanelMode((prev) => (prev === 'comment' ? 'none' : 'comment'));
@@ -214,7 +223,7 @@ export function Toolbar({
             }`}
           >
             <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">批注</span>
+            <span className="hidden sm:inline">{t(locale, 'toolbar.note')}</span>
           </button>
 
           {/* 【拦路虎】极速快答 — strictly hidden when AI is disabled */}
@@ -222,8 +231,8 @@ export function Toolbar({
             <button
               type="button"
               data-wsw-ai-quick-explain="true"
-              title="【拦路虎】两句大白话极速快答"
-              aria-label="拦路虎极速快答"
+              title={t(locale, 'toolbar.quickExplainTitle')}
+              aria-label={t(locale, 'toolbar.quickExplain')}
               onClick={handleQuickExplain}
               className={`inline-flex min-h-[38px] min-w-[38px] items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors sm:min-h-[32px] sm:min-w-[32px] ${
                 panelMode === 'ai'
@@ -232,15 +241,15 @@ export function Toolbar({
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>拦路虎</span>
+              <span>{t(locale, 'toolbar.quickExplain')}</span>
             </button>
           )}
 
           {isMobile && (
             <button
               type="button"
-              title="关闭"
-              aria-label="关闭工具栏"
+              title={t(locale, 'common.close')}
+              aria-label={t(locale, 'common.close')}
               onClick={() => {
                 stopStream();
                 onDismiss();
@@ -265,7 +274,7 @@ export function Toolbar({
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="输入你的批注、疑问或思考… (Ctrl+Enter 保存)"
+            placeholder={t(locale, 'toolbar.notePlaceholder')}
             className="w-full resize-none rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-slate-400"
           />
           <div className="mt-2 flex items-center justify-end gap-1.5">
@@ -274,7 +283,7 @@ export function Toolbar({
               onClick={() => setPanelMode('none')}
               className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
             >
-              取消
+              {t(locale, 'common.cancel')}
             </button>
             <button
               type="button"
@@ -282,7 +291,7 @@ export function Toolbar({
               className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
             >
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              保存高亮
+              {t(locale, 'toolbar.saveHighlight')}
             </button>
           </div>
         </div>
@@ -298,7 +307,7 @@ export function Toolbar({
               ) : (
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              拦路虎极速快答
+              {t(locale, 'toolbar.quickExplainHeader')}
             </span>
             <button
               type="button"
@@ -306,7 +315,7 @@ export function Toolbar({
                 stopStream();
                 setPanelMode('none');
               }}
-              aria-label="关闭快答浮窗"
+              aria-label={t(locale, 'common.close')}
               className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -319,7 +328,9 @@ export function Toolbar({
             ) : aiText ? (
               aiText
             ) : (
-              <span className="text-slate-400">正在流式解析中…</span>
+              <span className="text-slate-400">
+                {t(locale, 'toolbar.quickExplainStreaming')}
+              </span>
             )}
           </div>
 
@@ -331,7 +342,7 @@ export function Toolbar({
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 <Square className="h-3 w-3" aria-hidden="true" />
-                停止
+                {t(locale, 'common.stop')}
               </button>
             ) : (
               <button
@@ -339,7 +350,7 @@ export function Toolbar({
                 onClick={handleQuickExplain}
                 className="rounded-lg px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
               >
-                重新生成
+                {t(locale, 'common.retry')}
               </button>
             )}
 
@@ -350,7 +361,7 @@ export function Toolbar({
               className="inline-flex items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-violet-500 dark:hover:bg-violet-400"
             >
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              一键存为批注
+              {t(locale, 'toolbar.saveAsComment')}
             </button>
           </div>
         </div>

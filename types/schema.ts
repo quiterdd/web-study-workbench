@@ -57,6 +57,8 @@ export interface PageIndexEntry {
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
+export type Locale = 'zh-CN' | 'en';
+
 export interface WebDAVConfig {
   enabled: boolean;
   endpoint: string;
@@ -91,6 +93,7 @@ export interface AIConfig {
  * Credentials MUST NEVER be included in remote sync payloads.
  */
 export interface UserSettings {
+  locale: Locale;
   theme: ThemePreference;
   webdav: WebDAVConfig;
   ai: AIConfig;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 import {
+  DEFAULT_LOCALE,
   STUDY_NOTE_ID_ATTR,
   applyHighlightToRange,
   clearAllHighlights,
@@ -11,6 +12,7 @@ import {
   removeHighlight,
   restoreAllHighlights,
   restoreHighlight,
+  toggleLocaleValue,
   updateHighlightStatus,
 } from '@/core';
 import {
@@ -18,6 +20,7 @@ import {
   type AnkiCard,
   type BackgroundResponse,
   type ContentScriptRequest,
+  type Locale,
   type NoteAnchor,
   type NoteStatus,
   type PageStateData,
@@ -140,6 +143,7 @@ export function ContentApp({ shadowHost }: ContentAppProps) {
   const [activePopover, setActivePopover] = useState<ActivePopoverState | null>(null);
   const [isMobile, setIsMobile] = useState<boolean>(detectIsMobile);
   const [aiEnabled, setAiEnabled] = useState(false);
+  const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
   const [themePref, setThemePref] = useState<ThemePreference>('system');
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
     resolveEffectiveTheme('system'),
@@ -182,11 +186,12 @@ export function ContentApp({ shadowHost }: ContentAppProps) {
     return () => mq.removeEventListener?.('change', onChange);
   }, [themePref, shadowHost]);
 
-  // Load saved theme & AI enabled preference, and stay in sync when changed in Options
+  // Load saved locale, theme & AI enabled preference, and stay in sync when changed in Options/Popup
   useEffect(() => {
     let active = true;
     void noteStorage.getSettings().then((settings) => {
       if (active) {
+        setLocale(settings.locale);
         setThemePref(settings.theme);
         setAiEnabled(settings.ai.enabled);
       }
@@ -200,6 +205,9 @@ export function ContentApp({ shadowHost }: ContentAppProps) {
       const settingsChange = changes[STORAGE_KEYS.settings];
       if (settingsChange?.newValue && typeof settingsChange.newValue === 'object') {
         const next = settingsChange.newValue as Partial<UserSettings>;
+        if (next.locale === 'en' || next.locale === 'zh-CN') {
+          setLocale(next.locale);
+        }
         if (next.theme) setThemePref(next.theme);
         if (typeof next.ai?.enabled === 'boolean') {
           setAiEnabled(next.ai.enabled);
@@ -601,6 +609,12 @@ export function ContentApp({ shadowHost }: ContentAppProps) {
     void noteStorage.saveSettings({ theme: next });
   }, [resolvedTheme]);
 
+  const handleToggleLocale = useCallback(() => {
+    const next = toggleLocaleValue(locale);
+    setLocale(next);
+    void noteStorage.saveSettings({ locale: next });
+  }, [locale]);
+
   const activePopoverNote = activePopover
     ? (notes.find((n) => n.id === activePopover.noteId) ?? null)
     : null;
@@ -618,6 +632,7 @@ export function ContentApp({ shadowHost }: ContentAppProps) {
         anchorRect={pendingSelection?.rect ?? null}
         isMobile={isMobile}
         aiEnabled={aiEnabled}
+        locale={locale}
         onCreateHighlight={(status, comment) => {
           void handleCreateHighlight(status, comment);
         }}
@@ -629,6 +644,7 @@ export function ContentApp({ shadowHost }: ContentAppProps) {
         anchorRect={activePopover?.rect ?? null}
         isMobile={isMobile}
         aiEnabled={aiEnabled}
+        locale={locale}
         onUpdateNote={handleUpdateNote}
         onDeleteNote={handleDeleteNote}
         onClose={() => setActivePopover(null)}
@@ -639,11 +655,13 @@ export function ContentApp({ shadowHost }: ContentAppProps) {
         isMobile={isMobile}
         resolvedTheme={resolvedTheme}
         aiEnabled={aiEnabled}
+        locale={locale}
         pageTitle={document.title}
         notes={notes}
         orphanedIds={orphanedIds}
         onToggleOpen={setDrawerOpen}
         onToggleTheme={handleToggleTheme}
+        onToggleLocale={handleToggleLocale}
         onLocateNote={handleLocateNote}
         onUpdateStatus={(noteId, status) => {
           void handleUpdateNote(noteId, { status });

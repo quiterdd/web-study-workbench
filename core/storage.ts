@@ -51,6 +51,7 @@ export interface QueryNotesOptions {
 }
 
 export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
+  locale: 'zh-CN',
   theme: 'system',
   webdav: {
     enabled: false,
@@ -120,6 +121,7 @@ export interface NoteStorageRepository {
   replaceAllNotes(notes: StudyNote[]): Promise<void>;
   getSettings(): Promise<UserSettings>;
   saveSettings(patch: {
+    locale?: UserSettings['locale'];
     theme?: UserSettings['theme'];
     webdav?: Partial<UserSettings['webdav']>;
     ai?: Partial<Omit<UserSettings['ai'], 'prompts'>> & {
@@ -442,6 +444,7 @@ export function createNoteStorage(
     const result = await storageArea.get(STORAGE_KEYS.settings);
     const saved = result[STORAGE_KEYS.settings] as Partial<UserSettings> | undefined;
     return {
+      locale: saved?.locale === 'en' ? 'en' : 'zh-CN',
       theme: saved?.theme ?? DEFAULT_USER_SETTINGS.theme,
       webdav: {
         ...DEFAULT_USER_SETTINGS.webdav,
@@ -459,6 +462,7 @@ export function createNoteStorage(
   }
 
   async function saveSettings(patch: {
+    locale?: UserSettings['locale'];
     theme?: UserSettings['theme'];
     webdav?: Partial<UserSettings['webdav']>;
     ai?: Partial<Omit<UserSettings['ai'], 'prompts'>> & {
@@ -467,6 +471,7 @@ export function createNoteStorage(
   }): Promise<UserSettings> {
     const current = await getSettings();
     const next: UserSettings = {
+      locale: patch.locale ?? current.locale,
       theme: patch.theme ?? current.theme,
       webdav: {
         ...current.webdav,

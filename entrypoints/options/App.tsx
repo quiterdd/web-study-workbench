@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { browser } from 'wxt/browser';
 import {
+  DEFAULT_LOCALE,
   computeKnowledgeFacets,
   downloadTextFile,
   exportToAnkiTsv,
@@ -28,12 +29,15 @@ import {
   mergeNotesByLww,
   noteStorage,
   parseNotesFromJson,
+  t,
+  toggleLocaleValue,
   type MarkdownGroupBy,
 } from '@/core';
 import type {
   AnkiCard,
   BackgroundRequest,
   BackgroundResponse,
+  Locale,
   NoteStatus,
   StudyNote,
   SyncStatusResponseData,
@@ -87,6 +91,7 @@ export default function OptionsApp() {
   const [syncStatusKind, setSyncStatusKind] = useState<string>('idle');
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
   const [themePref, setThemePref] = useState<ThemePreference>('system');
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
@@ -99,6 +104,7 @@ export default function OptionsApp() {
       noteStorage.getSettings(),
     ]);
     setAllNotesWithDeleted(notes);
+    setLocale(settings.locale);
     setThemePref(settings.theme);
     setWebdavEnabled(settings.webdav.enabled);
     setAiEnabled(settings.ai.enabled);
@@ -181,7 +187,7 @@ export default function OptionsApp() {
     );
     setToast({
       kind: 'info',
-      text: '已软删除该条笔记（保留墓碑标记防止多端同步复活）。',
+      text: t(locale, 'options.softDeletedToast'),
       undoNoteId: id,
     });
   };
@@ -192,7 +198,7 @@ export default function OptionsApp() {
     setAllNotesWithDeleted((prev) =>
       prev.map((n) => (n.id === id ? restored : n)),
     );
-    setToast({ kind: 'success', text: '已撤销删除并恢复笔记。' });
+    setToast({ kind: 'success', text: t(locale, 'options.undoSuccessToast') });
   };
 
   const handleExportJson = () => {
@@ -204,7 +210,7 @@ export default function OptionsApp() {
     );
     setToast({
       kind: 'success',
-      text: `已导出全量 JSON 备份（共 ${activeNotes.length} 条有效笔记）。`,
+      text: t(locale, 'options.exportJsonToast', { count: activeNotes.length }),
     });
   };
 
@@ -217,7 +223,13 @@ export default function OptionsApp() {
     );
     setToast({
       kind: 'success',
-      text: `已导出 ${visibleNotes.length} 条笔记为 Markdown（${markdownGroupBy === 'page' ? '按网页分组' : '按学习状态分组'}）。`,
+      text: t(locale, 'options.exportMdToast', {
+        count: visibleNotes.length,
+        mode:
+          markdownGroupBy === 'page'
+            ? t(locale, 'options.groupByPage')
+            : t(locale, 'options.groupByStatus'),
+      }),
     });
   };
 
@@ -230,7 +242,7 @@ export default function OptionsApp() {
     );
     setToast({
       kind: 'success',
-      text: `已导出 ${visibleNotes.length} 张 Anki 卡片（TSV 格式，可直接导入 Anki / AnkiDroid）。`,
+      text: t(locale, 'options.exportTsvToast', { count: visibleNotes.length }),
     });
   };
 
@@ -253,10 +265,14 @@ export default function OptionsApp() {
 
       setToast({
         kind: 'success',
-        text: `导入完成：新增 ${mergeResult.added} 条，更新 ${mergeResult.updated} 条，跳过旧版本 ${mergeResult.skipped} 条。`,
+        text: t(locale, 'options.importSuccessToast', {
+          added: mergeResult.added,
+          updated: mergeResult.updated,
+          skipped: mergeResult.skipped,
+        }),
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '导入 JSON 失败';
+      const msg = err instanceof Error ? err.message : 'JSON import failed';
       setToast({ kind: 'error', text: msg });
     }
   };
@@ -265,6 +281,12 @@ export default function OptionsApp() {
     const next: ThemePreference = resolvedTheme === 'dark' ? 'light' : 'dark';
     setThemePref(next);
     void noteStorage.saveSettings({ theme: next });
+  };
+
+  const handleToggleLocale = () => {
+    const next = toggleLocaleValue(locale);
+    setLocale(next);
+    void noteStorage.saveSettings({ locale: next });
   };
 
   const sidebarContent = (
@@ -278,14 +300,14 @@ export default function OptionsApp() {
           <div>
             <h1 className="text-sm font-semibold leading-tight">Web Study</h1>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              全量知识库 · {facets.total} 条
+              {t(locale, 'options.kbSubtitle', { count: facets.total })}
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
-          aria-label="关闭侧边栏"
+          aria-label={t(locale, 'common.close')}
           className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 lg:hidden dark:hover:bg-slate-800"
         >
           <X className="h-4 w-4" aria-hidden="true" />
@@ -310,7 +332,7 @@ export default function OptionsApp() {
           >
             <span className="inline-flex items-center gap-2">
               <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-              全量知识库
+              {t(locale, 'options.kbTitle')}
             </span>
             <span className="opacity-75">{facets.total}</span>
           </button>
@@ -329,7 +351,7 @@ export default function OptionsApp() {
           >
             <span className="inline-flex items-center gap-2">
               <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-              WebDAV 云同步
+              {t(locale, 'options.navSync')}
             </span>
             <span
               className={`h-2 w-2 rounded-full ${
@@ -341,7 +363,7 @@ export default function OptionsApp() {
                       ? 'bg-amber-500'
                       : 'bg-emerald-500'
               }`}
-              title={webdavEnabled ? 'WebDAV 已启用' : '纯本地模式'}
+              title={webdavEnabled ? t(locale, 'options.navSync') : t(locale, 'popup.localMode')}
             />
           </button>
 
@@ -359,7 +381,7 @@ export default function OptionsApp() {
           >
             <span className="inline-flex items-center gap-2">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              AI 学习助教
+              {t(locale, 'options.navAi')}
             </span>
             <span
               className={`h-2 w-2 rounded-full ${
@@ -367,7 +389,7 @@ export default function OptionsApp() {
                   ? 'bg-violet-500'
                   : 'bg-slate-300 dark:bg-slate-600'
               }`}
-              title={aiEnabled ? 'AI 助教已启用' : '默认关闭'}
+              title={aiEnabled ? t(locale, 'ai.badgeEnabled') : t(locale, 'ai.badgeDisabled')}
             />
           </button>
         </div>
@@ -375,7 +397,7 @@ export default function OptionsApp() {
         {/* Learning Status */}
         <div>
           <p className="px-2 text-[11px] font-semibold tracking-wider text-slate-400 uppercase dark:text-slate-500">
-            学习状态
+            {t(locale, 'options.sectionStatus')}
           </p>
           <div className="mt-1.5 space-y-0.5">
             <button
@@ -391,16 +413,16 @@ export default function OptionsApp() {
                   : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
               }`}
             >
-              <span>全部笔记</span>
+              <span>{t(locale, 'options.allNotes')}</span>
               <span className="opacity-75">{facets.total}</span>
             </button>
 
             {(
               [
-                ['question', '待解疑问'],
-                ['deep_dive', '待深挖'],
-                ['highlight', '重点'],
-                ['resolved', '已掌握'],
+                ['question', t(locale, 'status.question.pending')],
+                ['deep_dive', t(locale, 'status.deep_dive')],
+                ['highlight', t(locale, 'status.highlight')],
+                ['resolved', t(locale, 'status.resolved')],
               ] as const
             ).map(([statusKey, displayLabel]) => {
               const meta = STATUS_META_LIST.find((m) => m.value === statusKey)!;
@@ -438,7 +460,7 @@ export default function OptionsApp() {
         <div>
           <div className="flex items-center justify-between px-2">
             <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase dark:text-slate-500">
-              网站域名
+              {t(locale, 'options.sectionDomains')}
             </p>
             {domainFilter !== 'all' && (
               <button
@@ -446,14 +468,16 @@ export default function OptionsApp() {
                 onClick={() => setDomainFilter('all')}
                 className="text-[11px] text-slate-500 hover:text-slate-900 dark:hover:text-white"
               >
-                清除
+                {t(locale, 'common.clear')}
               </button>
             )}
           </div>
 
           <div className="mt-1.5 space-y-0.5">
             {facets.domains.length === 0 ? (
-              <p className="px-2.5 py-1 text-xs text-slate-400">暂无域名</p>
+              <p className="px-2.5 py-1 text-xs text-slate-400">
+                {t(locale, 'options.noDomains')}
+              </p>
             ) : (
               facets.domains.map(({ domain, count }) => {
                 const active = domainFilter === domain;
@@ -488,7 +512,7 @@ export default function OptionsApp() {
         <div>
           <div className="flex items-center justify-between px-2">
             <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase dark:text-slate-500">
-              标签
+              {t(locale, 'options.sectionTags')}
             </p>
             {tagFilter !== 'all' && (
               <button
@@ -496,14 +520,14 @@ export default function OptionsApp() {
                 onClick={() => setTagFilter('all')}
                 className="text-[11px] text-slate-500 hover:text-slate-900 dark:hover:text-white"
               >
-                清除
+                {t(locale, 'common.clear')}
               </button>
             )}
           </div>
 
           <div className="mt-2 flex flex-wrap gap-1.5 px-2">
             {facets.tags.length === 0 ? (
-              <p className="text-xs text-slate-400">暂无标签</p>
+              <p className="text-xs text-slate-400">{t(locale, 'options.noTags')}</p>
             ) : (
               facets.tags.map(({ tag, count }) => {
                 const active = tagFilter === tag;
@@ -538,7 +562,7 @@ export default function OptionsApp() {
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5">
             <Layers className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
-            已制 Anki 卡片
+            {t(locale, 'options.ankiCardCount')}
           </span>
           <span className="font-semibold text-slate-800 dark:text-slate-200">
             {facets.ankiCardCount}
@@ -604,14 +628,14 @@ export default function OptionsApp() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="实时搜索原文引用、批注、网页标题或标签…"
+                placeholder={t(locale, 'options.searchPlaceholder')}
                 className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pr-8 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-slate-500"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  aria-label="清空搜索"
+                  aria-label={t(locale, 'common.clear')}
                   className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -624,7 +648,7 @@ export default function OptionsApp() {
               {/* Markdown Group Mode + Export */}
               <div className="inline-flex items-center overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
                 <select
-                  aria-label="Markdown 导出分组方式"
+                  aria-label="Markdown group mode"
                   value={markdownGroupBy}
                   onChange={(e) =>
                     setMarkdownGroupBy(e.target.value as MarkdownGroupBy)
@@ -632,10 +656,10 @@ export default function OptionsApp() {
                   className="h-9 border-r border-slate-200 bg-transparent px-2 text-xs text-slate-700 focus:outline-none dark:border-slate-700 dark:text-slate-200"
                 >
                   <option value="page" className="dark:bg-slate-900">
-                    按网页
+                    {t(locale, 'options.groupByPage')}
                   </option>
                   <option value="status" className="dark:bg-slate-900">
-                    按状态
+                    {t(locale, 'options.groupByStatus')}
                   </option>
                 </select>
                 <button
@@ -666,7 +690,7 @@ export default function OptionsApp() {
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 <FileJson className="h-3.5 w-3.5" aria-hidden="true" />
-                备份 JSON
+                {t(locale, 'options.backupJson')}
               </button>
 
               <button
@@ -675,14 +699,28 @@ export default function OptionsApp() {
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-medium text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
               >
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                导入 JSON
+                {t(locale, 'options.importJson')}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleLocale}
+                title={t(locale, 'common.switchLocale')}
+                aria-label={t(locale, 'common.switchLocale')}
+                className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+              >
+                {t(locale, 'common.localeShort')}
               </button>
 
               <button
                 type="button"
                 onClick={handleToggleTheme}
-                title={resolvedTheme === 'dark' ? '切换浅色主题' : '切换深色主题'}
-                aria-label="切换浅色或深色主题"
+                title={
+                  resolvedTheme === 'dark'
+                    ? t(locale, 'common.themeLight')
+                    : t(locale, 'common.themeDark')
+                }
+                aria-label={t(locale, 'common.themeDark')}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
               >
                 {resolvedTheme === 'dark' ? (
@@ -716,7 +754,7 @@ export default function OptionsApp() {
                     className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2 py-1 text-xs font-medium text-white dark:bg-slate-100 dark:text-slate-900"
                   >
                     <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                    撤销
+                    {t(locale, 'common.undo')}
                   </button>
                 )}
                 <button
@@ -735,16 +773,20 @@ export default function OptionsApp() {
         {/* Main Content: Notes Feed, WebDAV Sync, or AI Tutor Settings */}
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-5 lg:px-6">
           {activeView === 'sync' ? (
-            <SyncSettingsPanel onNotesMutated={loadData} />
+            <SyncSettingsPanel locale={locale} onNotesMutated={loadData} />
           ) : activeView === 'ai' ? (
             <AISettingsPanel
+              locale={locale}
               onConfigSaved={(cfg) => setAiEnabled(cfg.enabled)}
             />
           ) : (
             <>
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  当前显示 <span className="font-semibold text-slate-800 dark:text-slate-200">{visibleNotes.length}</span> / {facets.total} 条笔记
+                  {t(locale, 'options.showingCount', {
+                    visible: visibleNotes.length,
+                    total: facets.total,
+                  })}
                 </p>
                 {hasActiveFilters && (
                   <button
@@ -753,26 +795,26 @@ export default function OptionsApp() {
                     className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800"
                   >
                     <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                    重置全部筛选
+                    {t(locale, 'options.resetFilters')}
                   </button>
                 )}
               </div>
 
               {loading ? (
                 <div className="py-20 text-center text-sm text-slate-500">
-                  正在加载本地知识库…
+                  {t(locale, 'options.loadingKb')}
                 </div>
               ) : visibleNotes.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-slate-700 dark:bg-slate-900">
                   <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
                     {activeNotes.length === 0
-                      ? '本地知识库还是空的'
-                      : '没有匹配当前筛选条件的笔记'}
+                      ? t(locale, 'options.emptyKb')
+                      : t(locale, 'options.emptyMatch')}
                   </p>
                   <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
                     {activeNotes.length === 0
-                      ? '在任意网页中划词高亮，或点击右上角「导入 JSON」恢复已有备份。'
-                      : '尝试调整关键词、状态、域名或标签筛选条件。'}
+                      ? t(locale, 'options.emptyKbHint')
+                      : t(locale, 'options.emptyMatchHint')}
                   </p>
                 </div>
               ) : (
@@ -781,6 +823,7 @@ export default function OptionsApp() {
                     <NoteCard
                       key={note.id}
                       note={note}
+                      locale={locale}
                       aiEnabled={aiEnabled}
                       onUpdateNote={handleUpdateNote}
                       onDeleteNote={handleDeleteNote}

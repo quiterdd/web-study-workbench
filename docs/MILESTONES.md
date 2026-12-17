@@ -82,10 +82,12 @@
 
 ---
 
-## M6：AnkiConnect 扩展与发布打磨
+## M6：双端适配检查与开源发布准备
 
-**目标**：增强复习工作流自动化并完成开源发布准备。
+**目标**：完成 Chrome MV3 与 Firefox（桌面 + Android）无警告打包验证、中英双语国际化、GitHub Actions CI/Release 自动化与开源仓库文档。
 
-- [ ] （可选扩展）通过 `entrypoints/background.ts` 代理对接本地 AnkiConnect 一键推送卡片
-- [ ] 完善 Chrome Web Store 与 Firefox AMO（桌面 + Android）构建打包与隐私声明文档
-- [ ] 全链路回归验证（桌面端 + Firefox Android 实机/模拟器）
+- [x] **双端打包验证**：核验 `wxt.config.ts` 权限与 Firefox `gecko`/`gecko_android`/`data_collection_permissions`，确认 `npm run build`、`npm run build:firefox`、`npm run zip`、`npm run zip:firefox` 均无警告与权限冲突
+- [x] **国际化（i18n）**：实现 `core/i18n.ts`（简体中文默认 + English 双语字典与参数插值），覆盖划词工具栏、气泡卡片、抽屉、Popup、Options 知识库、WebDAV 与 AI 设置页，并支持一键实时切换与持久化
+- [x] **GitHub Actions CI/CD**：配置 `.github/workflows/release.yml`，每次 push/PR 自动运行类型检查、单元测试与双端构建；推送 `v*` Tag 时自动打包 Chrome & Firefox 双端 ZIP 并发布 GitHub Release
+- [x] **开源仓库文档**：添加 MIT [LICENSE](../LICENSE) 与完整 [README.md](../README.md)（功能亮点、Chrome 桌面与 Firefox 手机安装指南、坚果云 WebDAV 配置、AnkiDroid 导入教程与本地开发命令）
+- [x] **全量测试与发布门禁**：新增 `tests/i18n.test.ts` 字典完整性单测，全部测试、双端构建与打包验证通过

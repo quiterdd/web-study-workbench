@@ -14,8 +14,13 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { startAIStream, type ActiveAIStreamHandle } from '@/core';
-import type { AnkiCard, NoteStatus, StudyNote } from '@/types';
+import {
+  getStatusLabel,
+  startAIStream,
+  t,
+  type ActiveAIStreamHandle,
+} from '@/core';
+import type { AnkiCard, Locale, NoteStatus, StudyNote } from '@/types';
 import { STATUS_META_LIST, STATUS_META_MAP } from './statusMeta';
 
 export interface DrawerProps {
@@ -23,11 +28,13 @@ export interface DrawerProps {
   isMobile: boolean;
   resolvedTheme: 'light' | 'dark';
   aiEnabled: boolean;
+  locale: Locale;
   pageTitle: string;
   notes: StudyNote[];
   orphanedIds: ReadonlySet<string>;
   onToggleOpen: (open: boolean) => void;
   onToggleTheme: () => void;
+  onToggleLocale: () => void;
   onLocateNote: (note: StudyNote) => void;
   onUpdateStatus: (noteId: string, status: NoteStatus) => void;
   onSaveAnkiCard: (noteId: string, card: AnkiCard) => void;
@@ -41,11 +48,13 @@ export function Drawer({
   isMobile,
   resolvedTheme,
   aiEnabled,
+  locale,
   pageTitle,
   notes,
   orphanedIds,
   onToggleOpen,
   onToggleTheme,
+  onToggleLocale,
   onLocateNote,
   onUpdateStatus,
   onSaveAnkiCard,
@@ -282,7 +291,7 @@ export function Drawer({
           <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
             <div className="flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-amber-500" aria-hidden="true" />
-              <h2 className="text-sm font-semibold">本页学习笔记</h2>
+              <h2 className="text-sm font-semibold">{t(locale, 'drawer.title')}</h2>
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 {notes.length}
               </span>
@@ -296,7 +305,7 @@ export function Drawer({
                   data-wsw-ai-batch-clear="true"
                   onClick={handleBatchClearQuestions}
                   disabled={batchStreaming}
-                  title="一键打包当前页全部「疑问」笔记让 AI 逐条拆解"
+                  title={t(locale, 'drawer.batchClearTitle')}
                   className="inline-flex h-8 items-center gap-1 rounded-lg bg-violet-600 px-2.5 text-xs font-medium text-white hover:bg-violet-700 disabled:opacity-60 dark:bg-violet-500 dark:hover:bg-violet-400"
                 >
                   {batchStreaming ? (
@@ -304,15 +313,29 @@ export function Drawer({
                   ) : (
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  本页清障 ({unresolvedQuestionCount})
+                  {t(locale, 'drawer.batchClear', { count: unresolvedQuestionCount })}
                 </button>
               )}
 
               <button
                 type="button"
+                onClick={onToggleLocale}
+                title={t(locale, 'common.switchLocale')}
+                aria-label={t(locale, 'common.switchLocale')}
+                className="inline-flex h-8 items-center justify-center rounded-lg px-2 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+              >
+                {t(locale, 'common.localeShort')}
+              </button>
+
+              <button
+                type="button"
                 onClick={onToggleTheme}
-                title={resolvedTheme === 'dark' ? '切换浅色模式' : '切换深色模式'}
-                aria-label="切换浅色或深色主题"
+                title={
+                  resolvedTheme === 'dark'
+                    ? t(locale, 'common.themeLight')
+                    : t(locale, 'common.themeDark')
+                }
+                aria-label={t(locale, 'common.themeDark')}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
               >
                 {resolvedTheme === 'dark' ? (
@@ -324,8 +347,8 @@ export function Drawer({
               <button
                 type="button"
                 onClick={() => onToggleOpen(false)}
-                title="关闭抽屉"
-                aria-label="关闭抽屉"
+                title={t(locale, 'common.close')}
+                aria-label={t(locale, 'common.close')}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -343,7 +366,7 @@ export function Drawer({
                   ) : (
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  本页疑问批量拆解
+                  {t(locale, 'drawer.batchClearHeader')}
                 </span>
                 <div className="flex items-center gap-1">
                   {batchStreaming && (
@@ -353,7 +376,7 @@ export function Drawer({
                       className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium text-violet-700 hover:bg-violet-100 dark:text-violet-300 dark:hover:bg-violet-900/50"
                     >
                       <Square className="h-3 w-3" aria-hidden="true" />
-                      停止
+                      {t(locale, 'common.stop')}
                     </button>
                   )}
                   <button
@@ -362,7 +385,7 @@ export function Drawer({
                       stopBatchClear();
                       setBatchPanelOpen(false);
                     }}
-                    aria-label="收起批量解惑面板"
+                    aria-label={t(locale, 'common.close')}
                     className="rounded p-1 text-violet-500 hover:bg-violet-100 dark:hover:bg-violet-900/50"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -376,7 +399,9 @@ export function Drawer({
                 ) : batchText ? (
                   batchText
                 ) : (
-                  <span className="text-slate-400">正在打包本页疑问并流式拆解…</span>
+                  <span className="text-slate-400">
+                    {t(locale, 'drawer.batchClearStreaming')}
+                  </span>
                 )}
               </div>
             </div>
@@ -393,7 +418,7 @@ export function Drawer({
                   : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
               }`}
             >
-              全部 ({notes.length})
+              {t(locale, 'common.all')} ({notes.length})
             </button>
             {STATUS_META_LIST.map((meta) => {
               const active = filter === meta.value;
@@ -412,7 +437,7 @@ export function Drawer({
                     className={`h-2 w-2 rounded-full ${active ? 'bg-current' : meta.dotClass}`}
                     aria-hidden="true"
                   />
-                  {meta.shortLabel} ({counts[meta.value]})
+                  {getStatusLabel(locale, meta.value, true)} ({counts[meta.value]})
                 </button>
               );
             })}
@@ -423,10 +448,12 @@ export function Drawer({
             {filteredNotes.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center dark:border-slate-700">
                 <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                  {notes.length === 0 ? '本页还没有学习笔记' : '当前筛选下暂无笔记'}
+                  {notes.length === 0
+                    ? t(locale, 'drawer.emptyPage')
+                    : t(locale, 'drawer.emptyFilter')}
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  在网页中划词选中文本，即可一键高亮与记录思考。
+                  {t(locale, 'drawer.emptyHint')}
                 </p>
               </div>
             ) : (
@@ -453,7 +480,7 @@ export function Drawer({
                           className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${meta.pillClass}`}
                         >
                           <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
-                          {meta.label}
+                          {getStatusLabel(locale, meta.value, false)}
                         </span>
                         {hasAnkiCard && (
                           <span className="inline-flex items-center gap-0.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
@@ -469,11 +496,11 @@ export function Drawer({
                       >
                         {isOrphaned && (
                           <span
-                            title="原文可能已变动，无法定位到页面文本"
+                            title={t(locale, 'drawer.orphanedTitle')}
                             className="inline-flex items-center gap-0.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
                           >
                             <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                            原文变动
+                            {t(locale, 'drawer.orphaned')}
                           </span>
                         )}
                         {aiEnabled && (
@@ -481,7 +508,7 @@ export function Drawer({
                             type="button"
                             disabled={isMakingCard}
                             onClick={() => handleGenerateAnkiCard(note)}
-                            title="用 AI 自动提炼 Anki 正反面卡片"
+                            title={t(locale, 'popover.makeCard')}
                             className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-medium text-violet-700 hover:bg-violet-50 disabled:opacity-50 dark:text-violet-300 dark:hover:bg-violet-950/50"
                           >
                             {isMakingCard ? (
@@ -489,17 +516,19 @@ export function Drawer({
                             ) : (
                               <Sparkles className="h-3 w-3" aria-hidden="true" />
                             )}
-                            {isMakingCard ? '制卡中' : '制卡'}
+                            {isMakingCard
+                              ? t(locale, 'drawer.makingCardShort')
+                              : t(locale, 'drawer.makeCardShort')}
                           </button>
                         )}
                         {note.status !== 'resolved' && (
                           <button
                             type="button"
                             onClick={() => onUpdateStatus(note.id, 'resolved')}
-                            title="标为已掌握"
+                            title={t(locale, 'drawer.markResolved')}
                             className="rounded px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
                           >
-                            已掌握
+                            {t(locale, 'drawer.markResolved')}
                           </button>
                         )}
                         <button

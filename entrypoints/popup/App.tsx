@@ -12,11 +12,20 @@ import {
   Sun,
 } from 'lucide-react';
 import { browser } from 'wxt/browser';
-import { isSupportedPageUrl, normalizeUrl, noteStorage } from '@/core';
+import {
+  DEFAULT_LOCALE,
+  getStatusLabel,
+  isSupportedPageUrl,
+  normalizeUrl,
+  noteStorage,
+  t,
+  toggleLocaleValue,
+} from '@/core';
 import type {
   BackgroundRequest,
   BackgroundResponse,
   ContentScriptRequest,
+  Locale,
   NoteStatus,
   PageStateData,
   SyncNowResponseData,
@@ -54,6 +63,7 @@ export default function App() {
   const [counts, setCounts] = useState<Record<NoteStatus, number>>(EMPTY_COUNTS);
   const [highlightsVisible, setHighlightsVisible] = useState(true);
   const [contentReachable, setContentReachable] = useState(false);
+  const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
   const [themePref, setThemePref] = useState<ThemePreference>('system');
   const [webdavEnabled, setWebdavEnabled] = useState(false);
   const [syncState, setSyncState] = useState<SyncState | null>(null);
@@ -69,6 +79,7 @@ export default function App() {
     async function init() {
       const settings = await noteStorage.getSettings();
       if (!active) return;
+      setLocale(settings.locale);
       setThemePref(settings.theme);
       setWebdavEnabled(settings.webdav.enabled);
 
@@ -208,6 +219,12 @@ export default function App() {
     void noteStorage.saveSettings({ theme: next });
   };
 
+  const handleToggleLocale = () => {
+    const next = toggleLocaleValue(locale);
+    setLocale(next);
+    void noteStorage.saveSettings({ locale: next });
+  };
+
   return (
     <main
       data-wsw-theme={resolvedTheme}
@@ -220,51 +237,69 @@ export default function App() {
             <BookOpen className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-sm font-semibold leading-tight">Web Study Workbench</h1>
+            <h1 className="text-sm font-semibold leading-tight">
+              {t(locale, 'common.appName')}
+            </h1>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              本地优先网页学习工作台
+              {t(locale, 'common.tagline')}
             </p>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleToggleTheme}
-          title={resolvedTheme === 'dark' ? '切换浅色主题' : '切换深色主题'}
-          aria-label="切换浅色或深色主题"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-        >
-          {resolvedTheme === 'dark' ? (
-            <Sun className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <Moon className="h-4 w-4" aria-hidden="true" />
-          )}
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={handleToggleLocale}
+            title={t(locale, 'common.switchLocale')}
+            aria-label={t(locale, 'common.switchLocale')}
+            className="inline-flex h-8 items-center justify-center rounded-lg px-2 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+          >
+            {t(locale, 'common.localeShort')}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleTheme}
+            title={
+              resolvedTheme === 'dark'
+                ? t(locale, 'common.themeLight')
+                : t(locale, 'common.themeDark')
+            }
+            aria-label={t(locale, 'common.themeDark')}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+          >
+            {resolvedTheme === 'dark' ? (
+              <Sun className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Moon className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </header>
 
       {/* Current Page Stats */}
       <section className="mt-3.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/60">
         {loading ? (
           <p className="py-3 text-center text-xs text-slate-500 dark:text-slate-400">
-            正在读取当前页笔记…
+            {t(locale, 'popup.loading')}
           </p>
         ) : !supported ? (
           <p className="py-2 text-xs text-slate-500 dark:text-slate-400">
-            当前页面不支持划词标注（仅支持 http / https 网页）。
+            {t(locale, 'popup.unsupported')}
           </p>
         ) : (
           <>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="truncate text-xs font-medium text-slate-800 dark:text-slate-100">
-                  {pageTitle || '当前网页'}
+                  {pageTitle || t(locale, 'popup.currentPage')}
                 </p>
                 <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
                   {pageUrl}
                 </p>
               </div>
               <span className="shrink-0 rounded-full bg-slate-900 px-2 py-0.5 text-xs font-semibold text-white dark:bg-slate-100 dark:text-slate-900">
-                {totalActive} 条
+                {t(locale, 'popup.noteCount', { count: totalActive })}
               </span>
             </div>
 
@@ -277,7 +312,7 @@ export default function App() {
                   <div className="flex items-center gap-1">
                     <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {meta.shortLabel}
+                      {getStatusLabel(locale, meta.value, true)}
                     </span>
                   </div>
                   <span className="mt-0.5 text-sm font-semibold">
@@ -301,14 +336,14 @@ export default function App() {
             )}
             <span className="truncate text-xs text-slate-700 dark:text-slate-200">
               {!webdavEnabled
-                ? '纯本地模式'
+                ? t(locale, 'popup.localMode')
                 : syncState?.status === 'rate_limited'
-                  ? 'WebDAV 限流退避中'
+                  ? t(locale, 'popup.syncRateLimited')
                   : syncState?.status === 'error'
-                    ? 'WebDAV 同步异常'
+                    ? t(locale, 'popup.syncError')
                     : syncState?.lastSyncAt
-                      ? 'WebDAV 已同步'
-                      : 'WebDAV 已就绪'}
+                      ? t(locale, 'popup.synced')
+                      : t(locale, 'popup.syncReady')}
             </span>
           </div>
 
@@ -318,14 +353,14 @@ export default function App() {
                 type="button"
                 onClick={() => void handleQuickSync()}
                 disabled={syncing}
-                title="立即同步"
+                title={t(locale, 'popup.syncNow')}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 <RefreshCw
                   className={`h-3 w-3 ${syncing ? 'animate-spin' : ''}`}
                   aria-hidden="true"
                 />
-                {syncing ? '同步中' : '同步'}
+                {syncing ? t(locale, 'popup.syncing') : t(locale, 'popup.syncNow')}
               </button>
             ) : (
               <button
@@ -333,7 +368,7 @@ export default function App() {
                 onClick={() => void handleOpenOptions('#sync')}
                 className="rounded-lg px-2 py-1 text-[11px] font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40"
               >
-                配置同步
+                {t(locale, 'popup.configureSync')}
               </button>
             )}
           </div>
@@ -354,21 +389,19 @@ export default function App() {
               onClick={() => void handleToggleHighlights()}
               disabled={!contentReachable}
               title={
-                contentReachable
-                  ? undefined
-                  : '请刷新当前网页后即可实时控制高亮显示'
+                contentReachable ? undefined : t(locale, 'popup.refreshHint')
               }
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
             >
               {highlightsVisible ? (
                 <>
                   <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                  隐藏本页高亮
+                  {t(locale, 'popup.hideHighlights')}
                 </>
               ) : (
                 <>
                   <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                  显示本页高亮
+                  {t(locale, 'popup.showHighlights')}
                 </>
               )}
             </button>
@@ -380,7 +413,7 @@ export default function App() {
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
             >
               <PanelRightOpen className="h-3.5 w-3.5" aria-hidden="true" />
-              打开笔记抽屉
+              {t(locale, 'popup.openDrawer')}
             </button>
           </div>
         )}
@@ -391,7 +424,7 @@ export default function App() {
           className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
         >
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          打开全量管理页
+          {t(locale, 'popup.openOptions')}
         </button>
       </section>
     </main>
