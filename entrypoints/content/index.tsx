@@ -3,21 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { createShadowRootUi } from 'wxt/utils/content-script-ui/shadow-root';
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import '@/assets/tailwind.css';
-
-/**
- * M0 minimal Shadow DOM shell.
- * Verifies WXT `cssInjectionMode: 'ui'` + `createShadowRootUi` style isolation pipeline.
- * Feature UI (selection toolbar & workbench drawer) will be built in M2.
- */
-function ShadowRootShell() {
-  return (
-    <div
-      data-wsw-root="true"
-      data-wsw-theme="light"
-      className="pointer-events-none fixed inset-0 z-[2147483647] font-sans text-slate-900 antialiased"
-    />
-  );
-}
+import { ContentApp } from './App';
 
 export default defineContentScript({
   matches: ['https://*/*', 'http://*/*'],
@@ -27,13 +13,13 @@ export default defineContentScript({
       name: 'web-study-workbench-ui',
       position: 'overlay',
       anchor: 'body',
-      onMount(container) {
+      onMount(container, _shadow, shadowHost) {
         const appRoot = document.createElement('div');
         container.append(appRoot);
         const root = ReactDOM.createRoot(appRoot);
         root.render(
           <React.StrictMode>
-            <ShadowRootShell />
+            <ContentApp shadowHost={shadowHost} />
           </React.StrictMode>,
         );
         return root;

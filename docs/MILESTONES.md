@@ -35,11 +35,12 @@
 
 **目标**：接入 M1 存储与高亮引擎，打通跨端 Shadow DOM 隔离工作台与划词交互闭环。
 
-- [ ] 在 Shadow DOM 内实现划词悬浮工具栏（重点/疑问/待深挖/已掌握四态标记、批注输入、桌面与移动触控适配）
-- [ ] 在 Shadow DOM 内实现学习工作台（Chrome 桌面端右侧抽屉 / Firefox 手机端底部抽屉），支持当前页笔记浏览、原文定位、状态切换与标签编辑
-- [ ] 在 `entrypoints/content.tsx` 中串联 `core/storage.ts`、`core/anchor.ts` 与动态 SPA 监听器
-- [ ] 样式隔离验收：在亮色/暗黑模式站点及非标准 `rem` 基准站点下不污染原网页、不被原网页破坏
-- [ ] 单元测试与交互验证：验证 UI 状态流转与孤立笔记降级展示
+- [x] 在 `entrypoints/content/` 下基于 `createShadowRootUi` + `cssInjectionMode: 'ui'` 与 `px` 级 Tailwind v4 令牌隔离构建全量网页内 UI，支持独立浅色/深色主题切换
+- [x] 实现 `Toolbar.tsx`：桌面端 `mouseup` 智能上下防溢出定位；移动端防抖 `selectionchange`（300ms）底部安全区固定栏，支持 4 态一键高亮与快速写批注
+- [x] 实现 `NotePopover.tsx`：点击已有 `<mark>` 高亮弹出轻量化气泡卡片，支持批注编辑、四态流转（如疑问一键转已掌握）、标签增删与软删除
+- [x] 实现 `Drawer.tsx`：边缘可收起悬浮入口按钮（显示未解决“疑问”徽标）、桌面端右侧滑出 / 手机端底部半屏抽屉、状态筛选及点击平滑滚动 + 闪烁强调动画
+- [x] 实现 `entrypoints/popup/` 与轻量 `entrypoints/dashboard/`：展示当前页统计、一键开启/隐藏当前页高亮、打开侧边抽屉与跳转全量管理页
+- [x] 单元测试与双端打包验收：新增定位/响应式单测，验证 `npm run typecheck`、`npm test`、`npm run build`、`npm run build:firefox` 全部通过
 
 ---
 

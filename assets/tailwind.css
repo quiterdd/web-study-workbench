@@ -1,8 +1,37 @@
 @import "tailwindcss";
 
 /*
- * Shadow DOM isolation baseline (see docs/SPEC.md Section 3).
- * Prevents host-page CSS cascade and dark-mode color-scheme bleed.
+ * Lock dark mode exclusively to our own Shadow DOM / extension container attribute,
+ * preventing host-page `.dark` classes or media-query bleed.
+ */
+@custom-variant dark (&:where([data-wsw-theme="dark"], [data-wsw-theme="dark"] *));
+
+/*
+ * Override Tailwind v4 spacing, font-size, and radius tokens with px units so
+ * host webpages with custom `html { font-size: 62.5% }` NEVER distort Shadow DOM UI.
+ */
+@theme {
+  --spacing: 4px;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+}
+
+/*
+ * Shadow DOM host isolation baseline (see docs/SPEC.md Section 3).
  */
 :host {
   all: initial;
@@ -12,8 +41,14 @@
     BlinkMacSystemFont,
     "Segoe UI",
     Roboto,
+    "PingFang SC",
+    "Microsoft YaHei",
     sans-serif;
   font-size: 16px;
   line-height: 1.5;
   color-scheme: light;
+}
+
+:host([data-wsw-theme="dark"]) {
+  color-scheme: dark;
 }

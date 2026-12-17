@@ -10,7 +10,7 @@ export default defineConfig({
     name: 'Web Study Workbench',
     description:
       'Local-first cross-platform web study workbench with learning status workflow, optional WebDAV sync, Anki review loop, and optional BYOK AI tutor.',
-    permissions: ['storage', 'unlimitedStorage'],
+    permissions: ['storage', 'unlimitedStorage', 'activeTab'],
     host_permissions: ['https://*/*', 'http://*/*'],
     ...(browser === 'firefox'
       ? {

@@ -1,4 +1,5 @@
 import type { AIRequest, AIResponse } from './adapters';
+import type { NoteStatus } from './schema';
 
 /**
  * Typed runtime messaging contract between Content Script / Popup and `entrypoints/background.ts`.
@@ -10,6 +11,23 @@ export type BackgroundRequest =
   | { type: 'SYNC_NOW' }
   | { type: 'AI_TEST_CONNECTION' }
   | { type: 'AI_COMPLETE'; payload: AIRequest };
+
+/**
+ * Typed messaging contract between Popup and active tab's Content Script.
+ */
+export type ContentScriptRequest =
+  | { type: 'GET_PAGE_STATE' }
+  | { type: 'SET_HIGHLIGHTS_VISIBLE'; visible: boolean }
+  | { type: 'TOGGLE_DRAWER'; open?: boolean };
+
+export interface PageStateData {
+  url: string;
+  pageTitle: string;
+  totalActive: number;
+  countsByStatus: Record<NoteStatus, number>;
+  highlightsVisible: boolean;
+  drawerOpen: boolean;
+}
 
 export type BackgroundResponse<T = unknown> =
   | { ok: true; data: T }

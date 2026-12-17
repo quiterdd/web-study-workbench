@@ -186,8 +186,9 @@ web-study-workbench/
 │   └── tailwind.css            # Tailwind CSS 入口与 Shadow DOM 隔离基础样式
 ├── entrypoints/
 │   ├── background.ts           # Service Worker / Event Page（网络代理与后台任务）
-│   ├── content.tsx             # 注入脚本（cssInjectionMode: 'ui' + createShadowRootUi）
-│   └── popup/                  # 扩展图标弹窗入口（React）
+│   ├── content/                # 注入脚本与 Shadow DOM UI（index.tsx, App, Toolbar, NotePopover, Drawer）
+│   ├── popup/                  # 扩展图标弹窗入口（当前页统计、高亮开关、管理页入口）
+│   └── dashboard/              # 全量知识管理页（M2 轻量索引入口，M3 完整升级）
 ├── types/
 │   ├── schema.ts               # 核心数据模型（NoteStatus, StudyNote 等）
 │   ├── adapters.ts             # SyncAdapter 与 AIProvider 接口契约
