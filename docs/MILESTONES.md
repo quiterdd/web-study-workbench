@@ -69,15 +69,16 @@
 
 ---
 
-## M5：可选 BYOK AI 助教
+## M5：可选内嵌 AI 学习助教（BYOK 模式）
 
-**目标**：在用户主动开启并配置自有 Key 的前提下，提供非侵入式 AI 释疑与辅助制卡能力。
+**目标**：在用户主动开启并配置自有 Key 的前提下，提供非侵入式、基于 Background 长连接 SSE 流式响应的 AI 释疑、批量清障与一键制卡能力。
 
-- [ ] 在 `entrypoints/background.ts` 中实现 AI API 请求代理与凭证隔离（规避 CORS）
-- [ ] 实现遵循 `AIProvider` 接口的 OpenAI 兼容适配器（支持自定义 `baseUrl`、`apiKey`、`model`，默认关闭）
-- [ ] 支持针对“疑问 / 待深挖”笔记触发概念解析、追问及自动生成 `ankiCard` 草案
-- [ ] 提供明确的数据外发隐私说明与一键关闭开关
-- [ ] 单元测试：覆盖关闭态拦截、Prompt 组装与异常响应容错解析
+- [x] 在 `entrypoints/options/` 新增「AI 学习助教」设置面板（默认关闭，关闭状态下网页端不展示任何多余 AI 按钮）：支持配置 OpenAI 兼容 `Base URL`、`API Key`、`Model Name`（内置 DeepSeek / OpenAI / Gemini 兼容预设）、测试连接，以及三套可自定义提示词模板（含恢复默认）
+- [x] 实现 `core/ai/provider.ts` 与 `core/ai/client.ts`，并在 `entrypoints/background.ts` 中通过 `chrome.runtime.connect`（`browser.runtime.onConnect`）长连接推送 SSE 流式响应，规避 CORS 并隔离 API Key
+- [x] 网页端解锁【拦路虎】极速快答（`Toolbar.tsx` 流式两句大白话解释 + 一键存为批注）
+- [x] 网页端解锁【本页清障】批量解惑（`Drawer.tsx` 顶部打包当前页全部 `question` 状态笔记逐条极简拆解）
+- [x] 网页端与管理页解锁【一键制卡】（`NotePopover.tsx` / `Drawer.tsx` / `NoteCard.tsx` 自动提炼极简正面问题与背面一句话答案并写入 `ankiCard`，无缝衔接 M3 `.tsv` 导出）
+- [x] 单元测试：使用 Vitest 覆盖 `core/ai/provider.ts`（关闭态严格拦截、SSE 分片解析、Anki 卡片多格式容错解析、401/404/429 诊断与三套模板构建）
 
 ---
 

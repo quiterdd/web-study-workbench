@@ -1,6 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import { Check, Plus, Tag, Trash2, X } from 'lucide-react';
-import type { NoteStatus, StudyNote } from '@/types';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Check,
+  Layers,
+  Loader2,
+  Plus,
+  Sparkles,
+  Tag,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { startAIStream, type ActiveAIStreamHandle } from '@/core';
+import type { AnkiCard, NoteStatus, StudyNote } from '@/types';
 import { computeFloatingPosition, type ViewportRect } from './positioning';
 import { STATUS_META_LIST } from './statusMeta';
 
@@ -8,20 +18,27 @@ export interface NotePopoverProps {
   note: StudyNote | null;
   anchorRect: ViewportRect | null;
   isMobile: boolean;
+  aiEnabled: boolean;
   onUpdateNote: (
     noteId: string,
-    patch: { status?: NoteStatus; comment?: string; tags?: string[] },
+    patch: {
+      status?: NoteStatus;
+      comment?: string;
+      tags?: string[];
+      ankiCard?: AnkiCard | null;
+    },
   ) => Promise<void> | void;
   onDeleteNote: (noteId: string) => Promise<void> | void;
   onClose: () => void;
 }
 
-const POPOVER_ESTIMATED_SIZE = { width: 320, height: 276 };
+const POPOVER_ESTIMATED_SIZE = { width: 332, height: 300 };
 
 export function NotePopover({
   note,
   anchorRect,
   isMobile,
+  aiEnabled,
   onUpdateNote,
   onDeleteNote,
   onClose,
@@ -30,12 +47,24 @@ export function NotePopover({
   const [tagInput, setTagInput] = useState('');
   const [dirty, setDirty] = useState(false);
 
+  const [aiCardLoading, setAiCardLoading] = useState(false);
+  const [aiCardError, setAiCardError] = useState<string | null>(null);
+  const streamRef = useRef<ActiveAIStreamHandle | null>(null);
+
   useEffect(() => {
+    streamRef.current?.cancel();
+    streamRef.current = null;
+    setAiCardLoading(false);
+    setAiCardError(null);
     if (note) {
       setComment(note.comment);
       setTagInput('');
       setDirty(false);
     }
+    return () => {
+      streamRef.current?.cancel();
+      streamRef.current = null;
+    };
   }, [note?.id, note?.comment]);
 
   if (!note || !anchorRect) {
@@ -67,6 +96,40 @@ export function NotePopover({
     });
   };
 
+  const handleGenerateAnkiCard = () => {
+    if (aiCardLoading) return;
+    setAiCardLoading(true);
+    setAiCardError(null);
+
+    streamRef.current?.cancel();
+    streamRef.current = startAIStream(
+      {
+        task: 'generate_anki',
+        quote: note.anchor.quote,
+        context: `${note.anchor.prefix}${note.anchor.quote}${note.anchor.suffix}`,
+        comment: comment.trim(),
+        pageTitle: note.pageTitle,
+      },
+      {
+        onDelta: () => {},
+        onDone: ({ suggestedAnkiCard }) => {
+          setAiCardLoading(false);
+          streamRef.current = null;
+          if (suggestedAnkiCard) {
+            void onUpdateNote(note.id, { ankiCard: suggestedAnkiCard });
+          } else {
+            setAiCardError('AI 未返回标准正反面格式，可稍后重试或在管理页微调。');
+          }
+        },
+        onError: (err) => {
+          setAiCardLoading(false);
+          streamRef.current = null;
+          setAiCardError(err);
+        },
+      },
+    );
+  };
+
   const desktopPos = !isMobile
     ? computeFloatingPosition(
         anchorRect,
@@ -90,8 +153,12 @@ export function NotePopover({
         position: 'fixed',
         top: `${desktopPos!.top}px`,
         left: `${desktopPos!.left}px`,
-        width: '320px',
+        width: '332px',
       };
+
+  const hasAnkiCard = Boolean(
+    note.ankiCard && (note.ankiCard.front.trim() || note.ankiCard.back.trim()),
+  );
 
   return (
     <div
@@ -160,6 +227,30 @@ export function NotePopover({
         />
       </div>
 
+      {/* Anki Card Preview (when present) */}
+      {hasAnkiCard && (
+        <div className="mt-2 rounded-lg border border-indigo-200/80 bg-indigo-50/70 px-2.5 py-2 text-[11px] dark:border-indigo-500/30 dark:bg-indigo-500/10">
+          <div className="flex items-center gap-1 font-semibold text-indigo-700 dark:text-indigo-300">
+            <Layers className="h-3 w-3" aria-hidden="true" />
+            已生成 Anki 卡片
+          </div>
+          <p className="mt-1 text-slate-800 dark:text-slate-100">
+            <span className="font-medium">Q：</span>
+            {note.ankiCard!.front}
+          </p>
+          <p className="mt-0.5 text-slate-600 dark:text-slate-300">
+            <span className="font-medium">A：</span>
+            {note.ankiCard!.back}
+          </p>
+        </div>
+      )}
+
+      {aiCardError && (
+        <p className="mt-1.5 text-[11px] text-red-600 dark:text-red-400">
+          {aiCardError}
+        </p>
+      )}
+
       {/* Tags */}
       <div className="mt-2">
         <div className="flex flex-wrap items-center gap-1">
@@ -208,7 +299,7 @@ export function NotePopover({
       </div>
 
       {/* Footer */}
-      <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 dark:border-slate-800">
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
         <button
           type="button"
           onClick={() => void onDeleteNote(note.id)}
@@ -218,19 +309,39 @@ export function NotePopover({
           删除
         </button>
 
-        <button
-          type="button"
-          onClick={handleSaveComment}
-          disabled={!dirty}
-          className={`inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
-            dirty
-              ? 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white'
-              : 'cursor-default bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
-          }`}
-        >
-          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-          {dirty ? '保存批注' : '已保存'}
-        </button>
+        <div className="flex items-center gap-1.5">
+          {/* 【一键制卡】 — strictly hidden when AI is disabled */}
+          {aiEnabled && (
+            <button
+              type="button"
+              data-wsw-ai-make-card="true"
+              disabled={aiCardLoading}
+              onClick={handleGenerateAnkiCard}
+              className="inline-flex items-center gap-1 rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700 hover:bg-violet-100 disabled:opacity-50 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/25"
+            >
+              {aiCardLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {aiCardLoading ? '制卡中…' : hasAnkiCard ? '重制卡' : '一键制卡'}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={handleSaveComment}
+            disabled={!dirty}
+            className={`inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
+              dirty
+                ? 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white'
+                : 'cursor-default bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
+            }`}
+          >
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            {dirty ? '保存' : '已保存'}
+          </button>
+        </div>
       </div>
     </div>
   );

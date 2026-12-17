@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import {
   STORAGE_KEYS,
+  type AIPromptTemplates,
   type AnkiCard,
   type NoteAnchor,
   type NoteStatus,
@@ -8,6 +9,7 @@ import {
   type StudyNote,
   type UserSettings,
 } from '@/types';
+import { DEFAULT_AI_PROMPTS } from './ai/provider';
 import { normalizeUrl } from './url';
 
 /**
@@ -60,9 +62,10 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
   },
   ai: {
     enabled: false,
-    baseUrl: 'https://api.openai.com/v1',
+    baseUrl: 'https://api.deepseek.com/v1',
     apiKey: '',
-    model: 'gpt-4o-mini',
+    model: 'deepseek-chat',
+    prompts: { ...DEFAULT_AI_PROMPTS },
   },
 };
 
@@ -119,7 +122,9 @@ export interface NoteStorageRepository {
   saveSettings(patch: {
     theme?: UserSettings['theme'];
     webdav?: Partial<UserSettings['webdav']>;
-    ai?: Partial<UserSettings['ai']>;
+    ai?: Partial<Omit<UserSettings['ai'], 'prompts'>> & {
+      prompts?: Partial<AIPromptTemplates>;
+    };
   }): Promise<UserSettings>;
 }
 
@@ -445,6 +450,10 @@ export function createNoteStorage(
       ai: {
         ...DEFAULT_USER_SETTINGS.ai,
         ...(saved?.ai ?? {}),
+        prompts: {
+          ...DEFAULT_AI_PROMPTS,
+          ...(saved?.ai?.prompts ?? {}),
+        },
       },
     };
   }
@@ -452,7 +461,9 @@ export function createNoteStorage(
   async function saveSettings(patch: {
     theme?: UserSettings['theme'];
     webdav?: Partial<UserSettings['webdav']>;
-    ai?: Partial<UserSettings['ai']>;
+    ai?: Partial<Omit<UserSettings['ai'], 'prompts'>> & {
+      prompts?: Partial<AIPromptTemplates>;
+    };
   }): Promise<UserSettings> {
     const current = await getSettings();
     const next: UserSettings = {
@@ -464,6 +475,10 @@ export function createNoteStorage(
       ai: {
         ...current.ai,
         ...(patch.ai ?? {}),
+        prompts: {
+          ...current.ai.prompts,
+          ...(patch.ai?.prompts ?? {}),
+        },
       },
     };
     await storageArea.set({ [STORAGE_KEYS.settings]: next });

@@ -13,14 +13,17 @@ import {
   restoreHighlight,
   updateHighlightStatus,
 } from '@/core';
-import type {
-  BackgroundResponse,
-  ContentScriptRequest,
-  NoteAnchor,
-  NoteStatus,
-  PageStateData,
-  StudyNote,
-  ThemePreference,
+import {
+  STORAGE_KEYS,
+  type AnkiCard,
+  type BackgroundResponse,
+  type ContentScriptRequest,
+  type NoteAnchor,
+  type NoteStatus,
+  type PageStateData,
+  type StudyNote,
+  type ThemePreference,
+  type UserSettings,
 } from '@/types';
 import { Drawer } from './Drawer';
 import { NotePopover } from './NotePopover';
@@ -136,6 +139,7 @@ export function ContentApp({ shadowHost }: ContentAppProps) {
   const [pendingSelection, setPendingSelection] = useState<PendingSelection | null>(null);
   const [activePopover, setActivePopover] = useState<ActivePopoverState | null>(null);
   const [isMobile, setIsMobile] = useState<boolean>(detectIsMobile);
+  const [aiEnabled, setAiEnabled] = useState(false);
   const [themePref, setThemePref] = useState<ThemePreference>('system');
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() =>
     resolveEffectiveTheme('system'),
@@ -178,16 +182,35 @@ export function ContentApp({ shadowHost }: ContentAppProps) {
     return () => mq.removeEventListener?.('change', onChange);
   }, [themePref, shadowHost]);
 
-  // Load saved theme preference once
+  // Load saved theme & AI enabled preference, and stay in sync when changed in Options
   useEffect(() => {
     let active = true;
     void noteStorage.getSettings().then((settings) => {
       if (active) {
         setThemePref(settings.theme);
+        setAiEnabled(settings.ai.enabled);
       }
     });
+
+    const handleStorageChange = (
+      changes: Record<string, { newValue?: unknown }>,
+      areaName: string,
+    ) => {
+      if (areaName !== 'local') return;
+      const settingsChange = changes[STORAGE_KEYS.settings];
+      if (settingsChange?.newValue && typeof settingsChange.newValue === 'object') {
+        const next = settingsChange.newValue as Partial<UserSettings>;
+        if (next.theme) setThemePref(next.theme);
+        if (typeof next.ai?.enabled === 'boolean') {
+          setAiEnabled(next.ai.enabled);
+        }
+      }
+    };
+
+    browser.storage.onChanged.addListener(handleStorageChange);
     return () => {
       active = false;
+      browser.storage.onChanged.removeListener(handleStorageChange);
     };
   }, []);
 
@@ -508,7 +531,12 @@ export function ContentApp({ shadowHost }: ContentAppProps) {
   const handleUpdateNote = useCallback(
     async (
       noteId: string,
-      patch: { status?: NoteStatus; comment?: string; tags?: string[] },
+      patch: {
+        status?: NoteStatus;
+        comment?: string;
+        tags?: string[];
+        ankiCard?: AnkiCard | null;
+      },
     ) => {
       const updated = await noteStorage.updateNote(noteId, patch);
       if (!updated) return;
@@ -585,9 +613,11 @@ export function ContentApp({ shadowHost }: ContentAppProps) {
     >
       <Toolbar
         visible={Boolean(pendingSelection)}
-        quotePreview={pendingSelection?.anchor.quote ?? ''}
+        anchor={pendingSelection?.anchor ?? null}
+        pageTitle={document.title}
         anchorRect={pendingSelection?.rect ?? null}
         isMobile={isMobile}
+        aiEnabled={aiEnabled}
         onCreateHighlight={(status, comment) => {
           void handleCreateHighlight(status, comment);
         }}
@@ -598,6 +628,7 @@ export function ContentApp({ shadowHost }: ContentAppProps) {
         note={activePopoverNote}
         anchorRect={activePopover?.rect ?? null}
         isMobile={isMobile}
+        aiEnabled={aiEnabled}
         onUpdateNote={handleUpdateNote}
         onDeleteNote={handleDeleteNote}
         onClose={() => setActivePopover(null)}
@@ -607,6 +638,8 @@ export function ContentApp({ shadowHost }: ContentAppProps) {
         open={drawerOpen}
         isMobile={isMobile}
         resolvedTheme={resolvedTheme}
+        aiEnabled={aiEnabled}
+        pageTitle={document.title}
         notes={notes}
         orphanedIds={orphanedIds}
         onToggleOpen={setDrawerOpen}
@@ -614,6 +647,9 @@ export function ContentApp({ shadowHost }: ContentAppProps) {
         onLocateNote={handleLocateNote}
         onUpdateStatus={(noteId, status) => {
           void handleUpdateNote(noteId, { status });
+        }}
+        onSaveAnkiCard={(noteId, card) => {
+          void handleUpdateNote(noteId, { ankiCard: card });
         }}
         onDeleteNote={(noteId) => {
           void handleDeleteNote(noteId);

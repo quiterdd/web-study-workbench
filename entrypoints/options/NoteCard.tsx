@@ -6,18 +6,20 @@ import {
   ExternalLink,
   Globe,
   Layers,
+  Loader2,
   Plus,
   Sparkles,
   Tag,
   Trash2,
   X,
 } from 'lucide-react';
-import { extractDomain } from '@/core';
+import { extractDomain, startAIStream } from '@/core';
 import type { AnkiCard, NoteStatus, StudyNote } from '@/types';
 import { STATUS_META_LIST, STATUS_META_MAP } from '../content/statusMeta';
 
 export interface NoteCardProps {
   note: StudyNote;
+  aiEnabled?: boolean;
   onUpdateNote: (
     id: string,
     patch: {
@@ -40,7 +42,12 @@ function formatDateTime(ts: number): string {
   return `${y}-${m}-${d} ${hh}:${mm}`;
 }
 
-export function NoteCard({ note, onUpdateNote, onDeleteNote }: NoteCardProps) {
+export function NoteCard({
+  note,
+  aiEnabled = false,
+  onUpdateNote,
+  onDeleteNote,
+}: NoteCardProps) {
   const [comment, setComment] = useState(note.comment);
   const [commentDirty, setCommentDirty] = useState(false);
 
@@ -53,6 +60,8 @@ export function NoteCard({ note, onUpdateNote, onDeleteNote }: NoteCardProps) {
   const [ankiFront, setAnkiFront] = useState(note.ankiCard?.front ?? '');
   const [ankiBack, setAnkiBack] = useState(note.ankiCard?.back ?? '');
   const [ankiDirty, setAnkiDirty] = useState(false);
+  const [aiCardLoading, setAiCardLoading] = useState(false);
+  const [aiCardError, setAiCardError] = useState<string | null>(null);
 
   useEffect(() => {
     setComment(note.comment);
@@ -112,6 +121,45 @@ export function NoteCard({ note, onUpdateNote, onDeleteNote }: NoteCardProps) {
     setAnkiBack('');
     setAnkiDirty(false);
     await onUpdateNote(note.id, { ankiCard: null });
+  };
+
+  const handleAIGenerateAnki = () => {
+    if (aiCardLoading) return;
+    setAiCardLoading(true);
+    setAiCardError(null);
+    setAnkiOpen(true);
+
+    startAIStream(
+      {
+        task: 'generate_anki',
+        quote: note.anchor.quote,
+        context: `${note.anchor.prefix}${note.anchor.quote}${note.anchor.suffix}`,
+        comment: comment.trim(),
+        pageTitle: note.pageTitle,
+      },
+      {
+        onDelta: () => {},
+        onDone: ({ suggestedAnkiCard, fullText }) => {
+          setAiCardLoading(false);
+          if (suggestedAnkiCard) {
+            setAnkiFront(suggestedAnkiCard.front);
+            setAnkiBack(suggestedAnkiCard.back);
+            setAnkiDirty(false);
+            void onUpdateNote(note.id, { ankiCard: suggestedAnkiCard });
+          } else {
+            setAiCardError(
+              fullText
+                ? 'AI 未返回标准正反面格式，请手动微调。'
+                : 'AI 返回内容为空，请重试。',
+            );
+          }
+        },
+        onError: (err) => {
+          setAiCardLoading(false);
+          setAiCardError(err);
+        },
+      },
+    );
   };
 
   return (
@@ -291,15 +339,38 @@ export function NoteCard({ note, onUpdateNote, onDeleteNote }: NoteCardProps) {
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={handlePrefillAnki}
-            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
-          >
-            <Sparkles className="h-3 w-3" aria-hidden="true" />
-            从原文与批注填充
-          </button>
+          <div className="flex items-center gap-1.5">
+            {aiEnabled && (
+              <button
+                type="button"
+                disabled={aiCardLoading}
+                onClick={handleAIGenerateAnki}
+                className="inline-flex items-center gap-1 rounded-md bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 hover:bg-violet-100 disabled:opacity-50 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/25"
+              >
+                {aiCardLoading ? (
+                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                )}
+                {aiCardLoading ? 'AI 提炼中…' : 'AI 一键制卡'}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handlePrefillAnki}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
+            >
+              从原文与批注填充
+            </button>
+          </div>
         </div>
+
+        {aiCardError && (
+          <p className="mt-1.5 text-[11px] text-red-600 dark:text-red-400">
+            {aiCardError}
+          </p>
+        )}
 
         {ankiOpen && (
           <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">

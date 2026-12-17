@@ -11,6 +11,7 @@ import {
   Moon,
   RotateCcw,
   Search,
+  Sparkles,
   Sun,
   Tag,
   Upload,
@@ -39,6 +40,7 @@ import type {
   ThemePreference,
 } from '@/types';
 import { STATUS_META_LIST } from '../content/statusMeta';
+import { AISettingsPanel } from './AISettingsPanel';
 import { NoteCard } from './NoteCard';
 import { SyncSettingsPanel } from './SyncSettingsPanel';
 
@@ -74,12 +76,14 @@ export default function OptionsApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [markdownGroupBy, setMarkdownGroupBy] = useState<MarkdownGroupBy>('page');
 
-  const [activeView, setActiveView] = useState<'notes' | 'sync'>(() =>
-    typeof window !== 'undefined' && window.location.hash === '#sync'
-      ? 'sync'
-      : 'notes',
-  );
+  const [activeView, setActiveView] = useState<'notes' | 'sync' | 'ai'>(() => {
+    if (typeof window === 'undefined') return 'notes';
+    if (window.location.hash === '#sync') return 'sync';
+    if (window.location.hash === '#ai') return 'ai';
+    return 'notes';
+  });
   const [webdavEnabled, setWebdavEnabled] = useState(false);
+  const [aiEnabled, setAiEnabled] = useState(false);
   const [syncStatusKind, setSyncStatusKind] = useState<string>('idle');
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -97,6 +101,7 @@ export default function OptionsApp() {
     setAllNotesWithDeleted(notes);
     setThemePref(settings.theme);
     setWebdavEnabled(settings.webdav.enabled);
+    setAiEnabled(settings.ai.enabled);
     setLoading(false);
 
     try {
@@ -337,6 +342,32 @@ export default function OptionsApp() {
                       : 'bg-emerald-500'
               }`}
               title={webdavEnabled ? 'WebDAV 已启用' : '纯本地模式'}
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveView('ai');
+              setSidebarOpen(false);
+            }}
+            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
+              activeView === 'ai'
+                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              AI 学习助教
+            </span>
+            <span
+              className={`h-2 w-2 rounded-full ${
+                aiEnabled
+                  ? 'bg-violet-500'
+                  : 'bg-slate-300 dark:bg-slate-600'
+              }`}
+              title={aiEnabled ? 'AI 助教已启用' : '默认关闭'}
             />
           </button>
         </div>
@@ -701,10 +732,14 @@ export default function OptionsApp() {
           </div>
         )}
 
-        {/* Main Content: Notes Feed or WebDAV Sync Settings */}
+        {/* Main Content: Notes Feed, WebDAV Sync, or AI Tutor Settings */}
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-5 lg:px-6">
           {activeView === 'sync' ? (
             <SyncSettingsPanel onNotesMutated={loadData} />
+          ) : activeView === 'ai' ? (
+            <AISettingsPanel
+              onConfigSaved={(cfg) => setAiEnabled(cfg.enabled)}
+            />
           ) : (
             <>
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -746,6 +781,7 @@ export default function OptionsApp() {
                     <NoteCard
                       key={note.id}
                       note={note}
+                      aiEnabled={aiEnabled}
                       onUpdateNote={handleUpdateNote}
                       onDeleteNote={handleDeleteNote}
                     />

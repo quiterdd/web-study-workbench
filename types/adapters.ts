@@ -28,14 +28,28 @@ export interface SyncAdapter {
  * AI tutor abstraction (OpenAI-compatible protocol, disabled by default, BYOK in M6).
  * All network operations MUST execute inside `entrypoints/background.ts`.
  */
-export type AITaskKind = 'explain' | 'follow_up' | 'generate_anki';
+export type AITaskKind =
+  | 'quick_explain'
+  | 'batch_clear'
+  | 'generate_anki'
+  | 'explain'
+  | 'follow_up';
+
+export interface AIBatchQuestionItem {
+  index: number;
+  quote: string;
+  context?: string;
+  comment?: string;
+}
 
 export interface AIRequest {
   task: AITaskKind;
   quote: string;
   context?: string;
+  comment?: string;
   userPrompt?: string;
   pageTitle?: string;
+  questions?: AIBatchQuestionItem[];
 }
 
 export interface AIResponse {

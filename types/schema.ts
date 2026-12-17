@@ -68,12 +68,22 @@ export interface WebDAVConfig {
   autoSync: boolean;
 }
 
+export interface AIPromptTemplates {
+  /** 【拦路虎】极速快答 */
+  quickExplain: string;
+  /** 【本页清障】批量解惑 */
+  batchClear: string;
+  /** 【一键制卡】提炼极简 Anki 正反面 */
+  makeAnkiCard: string;
+}
+
 export interface AIConfig {
   /** 默认关闭（BYOK） */
   enabled: boolean;
   baseUrl: string;
   apiKey: string;
   model: string;
+  prompts: AIPromptTemplates;
 }
 
 /**

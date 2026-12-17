@@ -1,28 +1,36 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  Layers,
+  Loader2,
   Moon,
+  Sparkles,
+  Square,
   Sun,
   Tag,
   Trash2,
   X,
 } from 'lucide-react';
-import type { NoteStatus, StudyNote } from '@/types';
+import { startAIStream, type ActiveAIStreamHandle } from '@/core';
+import type { AnkiCard, NoteStatus, StudyNote } from '@/types';
 import { STATUS_META_LIST, STATUS_META_MAP } from './statusMeta';
 
 export interface DrawerProps {
   open: boolean;
   isMobile: boolean;
   resolvedTheme: 'light' | 'dark';
+  aiEnabled: boolean;
+  pageTitle: string;
   notes: StudyNote[];
   orphanedIds: ReadonlySet<string>;
   onToggleOpen: (open: boolean) => void;
   onToggleTheme: () => void;
   onLocateNote: (note: StudyNote) => void;
   onUpdateStatus: (noteId: string, status: NoteStatus) => void;
+  onSaveAnkiCard: (noteId: string, card: AnkiCard) => void;
   onDeleteNote: (noteId: string) => void;
 }
 
@@ -32,16 +40,38 @@ export function Drawer({
   open,
   isMobile,
   resolvedTheme,
+  aiEnabled,
+  pageTitle,
   notes,
   orphanedIds,
   onToggleOpen,
   onToggleTheme,
   onLocateNote,
   onUpdateStatus,
+  onSaveAnkiCard,
   onDeleteNote,
 }: DrawerProps) {
   const [filter, setFilter] = useState<FilterStatus>('all');
   const [edgeCollapsed, setEdgeCollapsed] = useState(false);
+
+  // 【本页清障】批量解惑 streaming state
+  const [batchPanelOpen, setBatchPanelOpen] = useState(false);
+  const [batchText, setBatchText] = useState('');
+  const [batchStreaming, setBatchStreaming] = useState(false);
+  const [batchError, setBatchError] = useState<string | null>(null);
+  const batchStreamRef = useRef<ActiveAIStreamHandle | null>(null);
+
+  // 【一键制卡】per-note state
+  const [generatingCardNoteId, setGeneratingCardNoteId] = useState<string | null>(null);
+  const [cardErrorByNote, setCardErrorByNote] = useState<Record<string, string>>({});
+  const cardStreamRef = useRef<ActiveAIStreamHandle | null>(null);
+
+  useEffect(() => {
+    return () => {
+      batchStreamRef.current?.cancel();
+      cardStreamRef.current?.cancel();
+    };
+  }, []);
 
   const counts = useMemo(() => {
     const map: Record<NoteStatus, number> = {
@@ -56,12 +86,104 @@ export function Drawer({
     return map;
   }, [notes]);
 
+  const questionNotes = useMemo(
+    () => notes.filter((n) => n.status === 'question'),
+    [notes],
+  );
+
   const filteredNotes = useMemo(() => {
     if (filter === 'all') return notes;
     return notes.filter((n) => n.status === filter);
   }, [notes, filter]);
 
   const unresolvedQuestionCount = counts.question;
+
+  const stopBatchClear = () => {
+    batchStreamRef.current?.cancel();
+    batchStreamRef.current = null;
+    setBatchStreaming(false);
+  };
+
+  const handleBatchClearQuestions = () => {
+    if (questionNotes.length === 0) return;
+    stopBatchClear();
+    setBatchPanelOpen(true);
+    setBatchText('');
+    setBatchError(null);
+    setBatchStreaming(true);
+
+    batchStreamRef.current = startAIStream(
+      {
+        task: 'batch_clear',
+        quote: questionNotes.map((q) => q.anchor.quote).join('\n'),
+        pageTitle,
+        questions: questionNotes.map((q, idx) => ({
+          index: idx + 1,
+          quote: q.anchor.quote,
+          context: `${q.anchor.prefix}${q.anchor.quote}${q.anchor.suffix}`,
+          comment: q.comment,
+        })),
+      },
+      {
+        onDelta: (_delta, accumulated) => {
+          setBatchText(accumulated);
+        },
+        onDone: ({ fullText }) => {
+          setBatchText(fullText);
+          setBatchStreaming(false);
+          batchStreamRef.current = null;
+        },
+        onError: (err) => {
+          setBatchError(err);
+          setBatchStreaming(false);
+          batchStreamRef.current = null;
+        },
+      },
+    );
+  };
+
+  const handleGenerateAnkiCard = (note: StudyNote) => {
+    cardStreamRef.current?.cancel();
+    setGeneratingCardNoteId(note.id);
+    setCardErrorByNote((prev) => {
+      const next = { ...prev };
+      delete next[note.id];
+      return next;
+    });
+
+    cardStreamRef.current = startAIStream(
+      {
+        task: 'generate_anki',
+        quote: note.anchor.quote,
+        context: `${note.anchor.prefix}${note.anchor.quote}${note.anchor.suffix}`,
+        comment: note.comment,
+        pageTitle: note.pageTitle || pageTitle,
+      },
+      {
+        onDelta: () => {},
+        onDone: ({ suggestedAnkiCard }) => {
+          setGeneratingCardNoteId(null);
+          cardStreamRef.current = null;
+          if (suggestedAnkiCard) {
+            onSaveAnkiCard(note.id, suggestedAnkiCard);
+          } else {
+            setCardErrorByNote((prev) => ({
+              ...prev,
+              [note.id]: '未能解析为标准卡片格式，请重试。',
+            }));
+          }
+        },
+        onError: (err) => {
+          setGeneratingCardNoteId(null);
+          cardStreamRef.current = null;
+          setCardErrorByNote((prev) => ({
+            ...prev,
+            [note.id]: err,
+          }));
+        },
+      },
+    );
+  };
 
   return (
     <>
@@ -157,7 +279,7 @@ export function Drawer({
           )}
 
           {/* Header */}
-          <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+          <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
             <div className="flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-amber-500" aria-hidden="true" />
               <h2 className="text-sm font-semibold">本页学习笔记</h2>
@@ -167,6 +289,25 @@ export function Drawer({
             </div>
 
             <div className="flex items-center gap-1">
+              {/* 【本页清障】批量解惑 — strictly hidden when AI is disabled */}
+              {aiEnabled && unresolvedQuestionCount > 0 && (
+                <button
+                  type="button"
+                  data-wsw-ai-batch-clear="true"
+                  onClick={handleBatchClearQuestions}
+                  disabled={batchStreaming}
+                  title="一键打包当前页全部「疑问」笔记让 AI 逐条拆解"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-violet-600 px-2.5 text-xs font-medium text-white hover:bg-violet-700 disabled:opacity-60 dark:bg-violet-500 dark:hover:bg-violet-400"
+                >
+                  {batchStreaming ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  本页清障 ({unresolvedQuestionCount})
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={onToggleTheme}
@@ -191,6 +332,55 @@ export function Drawer({
               </button>
             </div>
           </header>
+
+          {/* 【本页清障】Streaming Answer Panel */}
+          {aiEnabled && batchPanelOpen && (
+            <div className="border-b border-violet-200 bg-violet-50/70 p-3 dark:border-violet-500/30 dark:bg-violet-950/30">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-800 dark:text-violet-300">
+                  {batchStreaming ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  本页疑问批量拆解
+                </span>
+                <div className="flex items-center gap-1">
+                  {batchStreaming && (
+                    <button
+                      type="button"
+                      onClick={stopBatchClear}
+                      className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium text-violet-700 hover:bg-violet-100 dark:text-violet-300 dark:hover:bg-violet-900/50"
+                    >
+                      <Square className="h-3 w-3" aria-hidden="true" />
+                      停止
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopBatchClear();
+                      setBatchPanelOpen(false);
+                    }}
+                    aria-label="收起批量解惑面板"
+                    className="rounded p-1 text-violet-500 hover:bg-violet-100 dark:hover:bg-violet-900/50"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-2 max-h-48 overflow-y-auto rounded-lg bg-white/90 px-2.5 py-2 text-xs leading-relaxed whitespace-pre-wrap text-slate-800 dark:bg-slate-900/90 dark:text-slate-100">
+                {batchError ? (
+                  <span className="text-red-600 dark:text-red-400">{batchError}</span>
+                ) : batchText ? (
+                  batchText
+                ) : (
+                  <span className="text-slate-400">正在打包本页疑问并流式拆解…</span>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Status Filter Tabs */}
           <div className="flex items-center gap-1 overflow-x-auto border-b border-slate-100 px-3 py-2 dark:border-slate-800">
@@ -243,6 +433,13 @@ export function Drawer({
               filteredNotes.map((note) => {
                 const meta = STATUS_META_MAP[note.status];
                 const isOrphaned = orphanedIds.has(note.id);
+                const hasAnkiCard = Boolean(
+                  note.ankiCard &&
+                    (note.ankiCard.front.trim() || note.ankiCard.back.trim()),
+                );
+                const isMakingCard = generatingCardNoteId === note.id;
+                const cardErr = cardErrorByNote[note.id];
+
                 return (
                   <article
                     key={note.id}
@@ -251,12 +448,20 @@ export function Drawer({
                     className={`group cursor-pointer rounded-xl border border-slate-200 border-l-4 bg-white p-3 transition-colors hover:border-slate-300 hover:bg-slate-50/70 dark:border-slate-700/90 dark:bg-slate-800/60 dark:hover:border-slate-600 dark:hover:bg-slate-800 ${meta.borderAccentClass}`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${meta.pillClass}`}
-                      >
-                        <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
-                        {meta.label}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${meta.pillClass}`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
+                          {meta.label}
+                        </span>
+                        {hasAnkiCard && (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                            <Layers className="h-2.5 w-2.5" aria-hidden="true" />
+                            Anki
+                          </span>
+                        )}
+                      </div>
 
                       <div
                         className="flex items-center gap-1"
@@ -270,6 +475,22 @@ export function Drawer({
                             <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                             原文变动
                           </span>
+                        )}
+                        {aiEnabled && (
+                          <button
+                            type="button"
+                            disabled={isMakingCard}
+                            onClick={() => handleGenerateAnkiCard(note)}
+                            title="用 AI 自动提炼 Anki 正反面卡片"
+                            className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[11px] font-medium text-violet-700 hover:bg-violet-50 disabled:opacity-50 dark:text-violet-300 dark:hover:bg-violet-950/50"
+                          >
+                            {isMakingCard ? (
+                              <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Sparkles className="h-3 w-3" aria-hidden="true" />
+                            )}
+                            {isMakingCard ? '制卡中' : '制卡'}
+                          </button>
                         )}
                         {note.status !== 'resolved' && (
                           <button
@@ -300,6 +521,29 @@ export function Drawer({
                     {note.comment && (
                       <p className="mt-2 rounded-lg bg-slate-100/80 px-2.5 py-1.5 text-xs text-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
                         {note.comment}
+                      </p>
+                    )}
+
+                    {hasAnkiCard && (
+                      <div className="mt-2 rounded-lg border border-indigo-200/70 bg-indigo-50/60 px-2.5 py-1.5 text-[11px] dark:border-indigo-500/30 dark:bg-indigo-500/10">
+                        <p className="text-slate-800 dark:text-slate-100">
+                          <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+                            Q：
+                          </span>
+                          {note.ankiCard!.front}
+                        </p>
+                        <p className="mt-0.5 text-slate-600 dark:text-slate-300">
+                          <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+                            A：
+                          </span>
+                          {note.ankiCard!.back}
+                        </p>
+                      </div>
+                    )}
+
+                    {cardErr && (
+                      <p className="mt-1.5 text-[11px] text-red-600 dark:text-red-400">
+                        {cardErr}
                       </p>
                     )}
 
