@@ -18,27 +18,28 @@
 
 ---
 
-## M1：本地优先存储引擎与 URL 标准化
+## M1：本地优先存储引擎与高精度跨节点高亮引擎
 
-**目标**：实现可靠、可测试的本地数据层（不涉及复杂 UI）。
+**目标**：实现可靠、可测试的本地数据层与高精度跨节点高亮锚点引擎（不涉及复杂 UI）。
 
-- [ ] 实现 URL 标准化算法（去除 hash、`utm_*` 等常见追踪参数、查询参数字典序排序与尾部斜杠规范化）
-- [ ] 实现基于 `chrome.storage.local`（`browser.storage.local`）的分键存储与按标准化 URL 分组索引仓库（`NoteRepository`）
-- [ ] 支持笔记 CRUD、学习状态流转、软删除（`deleted: true`）与页面摘要索引维护
-- [ ] 实现用户本地配置仓库（`SettingsRepository`，WebDAV 与 BYOK AI 默认关闭）
-- [ ] 单元测试：覆盖 URL 标准化边界情况、按需按页读取、软删除与索引一致性
+- [x] 实现 `core/url.ts`：URL 标准化算法（去除 `#hash`、`utm_*`、`spm` 等常见追踪参数、查询参数字典序排序与尾部斜杠规范化）
+- [x] 实现 `core/storage.ts`：基于 `chrome.storage.local`（`browser.storage.local`）的分键存储与按标准化 URL 分组按需查询、新增、更新、软删除（`deleted: true` 并更新 `updatedAt`）与本地配置存储
+- [x] 实现 `core/anchor.ts`：安全跨节点高亮（遍历切分 `TextNode` 并用带 `data-study-note-id` 与状态样式的 `<mark>` 包裹，不破坏宿主 DOM 结构与点击事件）
+- [x] 实现 `core/anchor.ts`：安全卸载高亮（无损还原 `<mark>` 回原文本节点并调用 `normalize()`）
+- [x] 实现 `core/anchor.ts`：高精度语境还原（提取 `quote` 及前后各 32 字符 `prefix`/`suffix`，结合语境消歧与空白容错定位）与动态 SPA 监听（`pushState`/`replaceState`/`popstate` + 防抖自过滤 `MutationObserver`）
+- [x] 单元测试：使用 Vitest + `happy-dom` 覆盖 `core/url.ts`、`core/storage.ts`、`core/anchor.ts`（跨多层标签选区、页面重复词精准匹配、撤销高亮还原 DOM、边界空选区、SPA 动态监听）
 
 ---
 
-## M2：划词锚点引擎与 Shadow DOM 工作台 UI
+## M2：Shadow DOM 工作台 UI 与划词交互闭环
 
-**目标**：打通网页划词、高亮恢复与跨端 Shadow DOM 隔离工作台交互闭环。
+**目标**：接入 M1 存储与高亮引擎，打通跨端 Shadow DOM 隔离工作台与划词交互闭环。
 
-- [ ] 实现文本选区提取（`quote`、`prefix` 前 32 字符、`suffix` 后 32 字符、`startOffset`）与页面恢复算法（支持孤立笔记降级）
 - [ ] 在 Shadow DOM 内实现划词悬浮工具栏（重点/疑问/待深挖/已掌握四态标记、批注输入、桌面与移动触控适配）
 - [ ] 在 Shadow DOM 内实现学习工作台（Chrome 桌面端右侧抽屉 / Firefox 手机端底部抽屉），支持当前页笔记浏览、原文定位、状态切换与标签编辑
+- [ ] 在 `entrypoints/content.tsx` 中串联 `core/storage.ts`、`core/anchor.ts` 与动态 SPA 监听器
 - [ ] 样式隔离验收：在亮色/暗黑模式站点及非标准 `rem` 基准站点下不污染原网页、不被原网页破坏
-- [ ] 单元测试：覆盖跨节点选区、重复文本上下文消歧与页面变更降级
+- [ ] 单元测试与交互验证：验证 UI 状态流转与孤立笔记降级展示
 
 ---
 

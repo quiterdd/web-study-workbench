@@ -46,7 +46,7 @@
    - 插件自身的明暗主题完全由 Shadow Root 内部容器状态（如 `data-wsw-theme="light" | "dark"`）控制，不依赖宿主页面的 `.dark` 或 `html` 属性。
    - 需注意 Tailwind CSS 在 Shadow DOM 中的 `rem` 单位仍以宿主 `<html>` 为计算基准；后续 UI 实现中需采用标准 Shadow DOM 隔离策略（统一缩放基准或像素转换方案），并在复杂站点（如 `html { font-size: 62.5% }` 站点）回归验证。
 4. **宿主页面高亮标记最小侵入原则**：
-   - 原文文本高亮渲染应尽量减少对宿主 DOM 结构的破坏（优先评估 CSS Custom Highlight API 并为兼容场景提供轻量级带唯一 `data-wsw-*` 属性的内联包裹降级方案）。
+   - 原文文本高亮通过安全切分 `TextNode` 并用带 `data-study-note-id` 与 `data-study-note-status` 属性的轻量 `<mark>` 逐段包裹，绝不破坏宿主父元素结构与事件监听；删除时无损解包并执行 `normalize()` 还原 DOM。
    - 所有高亮样式仅作用于带专属属性的目标节点，禁止使用通用标签选择器。
 
 ---
@@ -193,7 +193,7 @@ web-study-workbench/
 │   ├── adapters.ts             # SyncAdapter 与 AIProvider 接口契约
 │   ├── messages.ts             # Content / Popup <-> Background 消息协议契约
 │   └── index.ts                # 类型统一导出
-├── lib/                        # [M1+] 纯逻辑与算法模块（URL 标准化、锚点、存储、同步、Anki、AI）
+├── core/                       # [M1+] 纯核心逻辑与引擎模块（url、storage、anchor、同步、Anki、AI）
 ├── components/                 # [M2+] Shadow DOM 与 Popup 共用 React 组件
 ├── tests/                      # Vitest + happy-dom 单元测试目录
 ├── public/
