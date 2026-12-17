@@ -142,9 +142,13 @@ export default function App() {
     }
   };
 
-  const handleOpenDashboard = () => {
-    const dashboardUrl = browser.runtime.getURL('/dashboard.html');
-    void browser.tabs.create({ url: dashboardUrl });
+  const handleOpenOptions = async () => {
+    try {
+      await browser.runtime.openOptionsPage();
+    } catch {
+      const optionsUrl = browser.runtime.getURL('/options.html');
+      await browser.tabs.create({ url: optionsUrl });
+    }
   };
 
   const handleToggleTheme = () => {
@@ -277,7 +281,7 @@ export default function App() {
 
         <button
           type="button"
-          onClick={handleOpenDashboard}
+          onClick={() => void handleOpenOptions()}
           className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2.5 text-xs font-medium text-white transition-colors hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
         >
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

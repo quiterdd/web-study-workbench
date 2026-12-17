@@ -44,14 +44,16 @@
 
 ---
 
-## M3：学习状态流转与全局知识管理
+## M3：Options 全量笔记管理页与多格式导出引擎
 
-**目标**：提供跨页面的知识整理、状态检索与本地备份能力。
+**目标**：提供跨页面的知识整理、状态检索、Anki 制卡编辑、本地 JSON 备份合并与多格式导出能力。
 
-- [ ] 实现全局知识管理视图与 Popup 快捷入口（按状态筛选：重点 / 疑问 / 待深挖 / 已掌握；按标签、站点、关键词搜索）
-- [ ] 支持笔记状态批量流转与页面维度学习进度统计
-- [ ] 支持本地数据完整导入/导出（JSON 完整备份与 Markdown 学习笔记导出）
-- [ ] 单元测试：覆盖多维筛选查询、导入合并去重与 Markdown 格式化
+- [x] 实现 `core/exporter.ts`：JSON 全量备份导出与按 `id` + `updatedAt`（LWW）智能合并导入（防旧备份覆盖或复活软删除墓碑）
+- [x] 实现 `core/exporter.ts`：Markdown 导出（支持按网页标题分组或按学习状态分组）
+- [x] 实现 `core/exporter.ts`：Anki `.tsv` 导出（`正面\t背面\t标签`，转义内部制表符与换行符；优先 `ankiCard`，缺省回退至原文引用+网页标题 / 批注内容）
+- [x] 实现 `core/query.ts` 与 `entrypoints/options/` 全量知识库管理页：左侧按状态/域名/标签筛选，顶部实时全文搜索、批量导出（JSON / Markdown / Anki TSV）与 JSON 导入，卡片支持直接编辑批注、`ankiCard` 正反面、切换状态、跳转原网页与软删除（含撤销）
+- [x] 串联 `entrypoints/popup/` 一键打开 `entrypoints/options/` 全量管理页
+- [x] 单元测试：使用 Vitest 覆盖 `core/exporter.ts` 与 `core/query.ts`（LWW 合并、Markdown 分组、Anki TSV 转义与回退、多维筛选）
 
 ---
 

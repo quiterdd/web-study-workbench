@@ -187,8 +187,8 @@ web-study-workbench/
 ├── entrypoints/
 │   ├── background.ts           # Service Worker / Event Page（网络代理与后台任务）
 │   ├── content/                # 注入脚本与 Shadow DOM UI（index.tsx, App, Toolbar, NotePopover, Drawer）
-│   ├── popup/                  # 扩展图标弹窗入口（当前页统计、高亮开关、管理页入口）
-│   └── dashboard/              # 全量知识管理页（M2 轻量索引入口，M3 完整升级）
+│   ├── popup/                  # 扩展图标弹窗入口（当前页统计、高亮开关、打开全量管理页）
+│   └── options/                # 全量知识库管理页（筛选、搜索、Anki 制卡编辑、JSON/MD/TSV 导入导出）
 ├── types/
 │   ├── schema.ts               # 核心数据模型（NoteStatus, StudyNote 等）
 │   ├── adapters.ts             # SyncAdapter 与 AIProvider 接口契约
