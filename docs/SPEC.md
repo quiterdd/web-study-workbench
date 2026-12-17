@@ -194,7 +194,7 @@ web-study-workbench/
 │   ├── adapters.ts             # SyncAdapter 与 AIProvider 接口契约
 │   ├── messages.ts             # Content / Popup <-> Background 消息协议契约
 │   └── index.ts                # 类型统一导出
-├── core/                       # [M1+] 纯核心逻辑与引擎模块（url、storage、anchor、同步、Anki、AI）
+├── core/                       # [M1+] 纯核心逻辑与引擎模块（url、storage、anchor、exporter、query、sync/、AI）
 ├── components/                 # [M2+] Shadow DOM 与 Popup 共用 React 组件
 ├── tests/                      # Vitest + happy-dom 单元测试目录
 ├── public/

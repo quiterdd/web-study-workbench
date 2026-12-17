@@ -57,30 +57,19 @@
 
 ---
 
-## M4：Anki 复习闭环
+## M4：WebDAV 双向云同步引擎
 
-**目标**：将网页学习沉淀转化为可复习的间隔重复卡片。
+**目标**：实现无中心服务器、可插拔的 WebDAV 双向云同步、同步前防丢快照回滚与坚果云防限流机制。
 
-- [ ] 在笔记编辑器中集成 `ankiCard`（`front` / `back`）编辑与预览，支持从 `quote` + `comment` 一键生成卡片初稿
-- [ ] 支持筛选待制卡/已制卡笔记，导出为 Anki 可直接导入的 TSV（含标签、原文来源链接与安全转义）
-- [ ] （可选扩展）通过 `entrypoints/background.ts` 代理对接本地 AnkiConnect 一键推送卡片
-- [ ] 单元测试：覆盖 TSV 特殊字符转义、标签清洗与来源溯源字段生成
-
----
-
-## M5：可选 WebDAV 多端同步
-
-**目标**：实现无中心服务器的多端增量同步与冲突收敛。
-
-- [ ] 在 `entrypoints/background.ts` 中实现 WebDAV 网络请求代理（规避 CORS）
-- [ ] 实现遵循 `SyncAdapter` 接口的 `WebDAVAdapter`（连通性测试、拉取与推送）
-- [ ] 实现基于 `updatedAt` 的 LWW 合并算法与 `deleted: true` 软删除墓碑防复活机制
-- [ ] 严格隔离本地凭证，确保 WebDAV 密码与 AI Key 不进入同步文件
-- [ ] 单元测试：覆盖 LWW 并发冲突收敛、墓碑防复活与同步幂等性
+- [x] 定义 `core/sync/types.ts`（`SyncAdapter` 抽象接口与结构化错误类型，预留 GitHub Gist 等扩展能力）
+- [x] 实现 `core/sync/merge.ts`（纯函数 LWW 双端合并引擎：按 `id` 对齐、`updatedAt` 较新胜出、精确传递 `deleted: true` 软删除墓碑）
+- [x] 实现 `core/sync/webdav.ts` 与 `core/sync/engine.ts` 并挂载至 `entrypoints/background.ts` 代理执行（规避 CORS）：UTF-8 Basic Auth、友好中文连接诊断（401/404/429/超时）、`MKCOL` 自动建目录保存 `notes.json`、同步前自动保留本地快照支持一键回滚、429 指数退避 + 可选 15 秒防抖自动同步
+- [x] 在 `entrypoints/options/` 与 `entrypoints/popup/` 完善 WebDAV 配置页（含坚果云默认地址一键填充、快照一键回滚）及同步状态指示器，保持“不填配置即纯本地游客模式”的零门槛体验
+- [x] 单元测试：使用 Vitest 覆盖 `core/sync/merge.ts`、`core/sync/webdav.ts` 与 `core/sync/engine.ts`（双端并发修改、单端编辑+单端软删除、首次空云端/空本地、MKCOL、快照回滚、429 退避）
 
 ---
 
-## M6：可选 BYOK AI 助教
+## M5：可选 BYOK AI 助教
 
 **目标**：在用户主动开启并配置自有 Key 的前提下，提供非侵入式 AI 释疑与辅助制卡能力。
 
@@ -89,3 +78,13 @@
 - [ ] 支持针对“疑问 / 待深挖”笔记触发概念解析、追问及自动生成 `ankiCard` 草案
 - [ ] 提供明确的数据外发隐私说明与一键关闭开关
 - [ ] 单元测试：覆盖关闭态拦截、Prompt 组装与异常响应容错解析
+
+---
+
+## M6：AnkiConnect 扩展与发布打磨
+
+**目标**：增强复习工作流自动化并完成开源发布准备。
+
+- [ ] （可选扩展）通过 `entrypoints/background.ts` 代理对接本地 AnkiConnect 一键推送卡片
+- [ ] 完善 Chrome Web Store 与 Firefox AMO（桌面 + Android）构建打包与隐私声明文档
+- [ ] 全链路回归验证（桌面端 + Firefox Android 实机/模拟器）

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  Cloud,
   Download,
   FileJson,
   FileText,
@@ -15,6 +16,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { browser } from 'wxt/browser';
 import {
   computeKnowledgeFacets,
   downloadTextFile,
@@ -27,9 +29,18 @@ import {
   parseNotesFromJson,
   type MarkdownGroupBy,
 } from '@/core';
-import type { AnkiCard, NoteStatus, StudyNote, ThemePreference } from '@/types';
+import type {
+  AnkiCard,
+  BackgroundRequest,
+  BackgroundResponse,
+  NoteStatus,
+  StudyNote,
+  SyncStatusResponseData,
+  ThemePreference,
+} from '@/types';
 import { STATUS_META_LIST } from '../content/statusMeta';
 import { NoteCard } from './NoteCard';
+import { SyncSettingsPanel } from './SyncSettingsPanel';
 
 function resolveTheme(pref: ThemePreference): 'light' | 'dark' {
   if (pref === 'light' || pref === 'dark') return pref;
@@ -63,6 +74,14 @@ export default function OptionsApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [markdownGroupBy, setMarkdownGroupBy] = useState<MarkdownGroupBy>('page');
 
+  const [activeView, setActiveView] = useState<'notes' | 'sync'>(() =>
+    typeof window !== 'undefined' && window.location.hash === '#sync'
+      ? 'sync'
+      : 'notes',
+  );
+  const [webdavEnabled, setWebdavEnabled] = useState(false);
+  const [syncStatusKind, setSyncStatusKind] = useState<string>('idle');
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [themePref, setThemePref] = useState<ThemePreference>('system');
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -77,7 +96,19 @@ export default function OptionsApp() {
     ]);
     setAllNotesWithDeleted(notes);
     setThemePref(settings.theme);
+    setWebdavEnabled(settings.webdav.enabled);
     setLoading(false);
+
+    try {
+      const resp = (await browser.runtime.sendMessage({
+        type: 'SYNC_GET_STATUS',
+      } satisfies BackgroundRequest)) as BackgroundResponse<SyncStatusResponseData>;
+      if (resp?.ok) {
+        setSyncStatusKind(resp.data.state.status);
+      }
+    } catch {
+      // Ignore transient background wake errors
+    }
   }, []);
 
   useEffect(() => {
@@ -258,6 +289,58 @@ export default function OptionsApp() {
 
       {/* Scrollable Navigation Sections */}
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+        {/* View Switcher: Knowledge Base vs WebDAV Sync */}
+        <div className="space-y-1">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveView('notes');
+              setSidebarOpen(false);
+            }}
+            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
+              activeView === 'notes'
+                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+              全量知识库
+            </span>
+            <span className="opacity-75">{facets.total}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveView('sync');
+              setSidebarOpen(false);
+            }}
+            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
+              activeView === 'sync'
+                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+              WebDAV 云同步
+            </span>
+            <span
+              className={`h-2 w-2 rounded-full ${
+                !webdavEnabled
+                  ? 'bg-slate-300 dark:bg-slate-600'
+                  : syncStatusKind === 'error'
+                    ? 'bg-red-500'
+                    : syncStatusKind === 'rate_limited'
+                      ? 'bg-amber-500'
+                      : 'bg-emerald-500'
+              }`}
+              title={webdavEnabled ? 'WebDAV 已启用' : '纯本地模式'}
+            />
+          </button>
+        </div>
+
         {/* Learning Status */}
         <div>
           <p className="px-2 text-[11px] font-semibold tracking-wider text-slate-400 uppercase dark:text-slate-500">
@@ -267,12 +350,13 @@ export default function OptionsApp() {
             <button
               type="button"
               onClick={() => {
+                setActiveView('notes');
                 setStatusFilter('all');
                 setSidebarOpen(false);
               }}
               className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                statusFilter === 'all'
-                  ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                activeView === 'notes' && statusFilter === 'all'
+                  ? 'bg-slate-100 font-semibold text-slate-900 dark:bg-slate-800 dark:text-white'
                   : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
               }`}
             >
@@ -289,12 +373,13 @@ export default function OptionsApp() {
               ] as const
             ).map(([statusKey, displayLabel]) => {
               const meta = STATUS_META_LIST.find((m) => m.value === statusKey)!;
-              const active = statusFilter === statusKey;
+              const active = activeView === 'notes' && statusFilter === statusKey;
               return (
                 <button
                   key={statusKey}
                   type="button"
                   onClick={() => {
+                    setActiveView('notes');
                     setStatusFilter(statusKey);
                     setSidebarOpen(false);
                   }}
@@ -346,6 +431,7 @@ export default function OptionsApp() {
                     key={domain}
                     type="button"
                     onClick={() => {
+                      setActiveView('notes');
                       setDomainFilter(active ? 'all' : domain);
                       setSidebarOpen(false);
                     }}
@@ -395,6 +481,7 @@ export default function OptionsApp() {
                     key={tag}
                     type="button"
                     onClick={() => {
+                      setActiveView('notes');
                       setTagFilter(active ? 'all' : tag);
                       setSidebarOpen(false);
                     }}
@@ -614,52 +701,58 @@ export default function OptionsApp() {
           </div>
         )}
 
-        {/* Notes Feed */}
+        {/* Main Content: Notes Feed or WebDAV Sync Settings */}
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-5 lg:px-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              当前显示 <span className="font-semibold text-slate-800 dark:text-slate-200">{visibleNotes.length}</span> / {facets.total} 条笔记
-            </p>
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800"
-              >
-                <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                重置全部筛选
-              </button>
-            )}
-          </div>
-
-          {loading ? (
-            <div className="py-20 text-center text-sm text-slate-500">
-              正在加载本地知识库…
-            </div>
-          ) : visibleNotes.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-slate-700 dark:bg-slate-900">
-              <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                {activeNotes.length === 0
-                  ? '本地知识库还是空的'
-                  : '没有匹配当前筛选条件的笔记'}
-              </p>
-              <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                {activeNotes.length === 0
-                  ? '在任意网页中划词高亮，或点击右上角「导入 JSON」恢复已有备份。'
-                  : '尝试调整关键词、状态、域名或标签筛选条件。'}
-              </p>
-            </div>
+          {activeView === 'sync' ? (
+            <SyncSettingsPanel onNotesMutated={loadData} />
           ) : (
-            <div className="space-y-3.5">
-              {visibleNotes.map((note) => (
-                <NoteCard
-                  key={note.id}
-                  note={note}
-                  onUpdateNote={handleUpdateNote}
-                  onDeleteNote={handleDeleteNote}
-                />
-              ))}
-            </div>
+            <>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  当前显示 <span className="font-semibold text-slate-800 dark:text-slate-200">{visibleNotes.length}</span> / {facets.total} 条笔记
+                </p>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                    重置全部筛选
+                  </button>
+                )}
+              </div>
+
+              {loading ? (
+                <div className="py-20 text-center text-sm text-slate-500">
+                  正在加载本地知识库…
+                </div>
+              ) : visibleNotes.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-slate-700 dark:bg-slate-900">
+                  <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                    {activeNotes.length === 0
+                      ? '本地知识库还是空的'
+                      : '没有匹配当前筛选条件的笔记'}
+                  </p>
+                  <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    {activeNotes.length === 0
+                      ? '在任意网页中划词高亮，或点击右上角「导入 JSON」恢复已有备份。'
+                      : '尝试调整关键词、状态、域名或标签筛选条件。'}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3.5">
+                  {visibleNotes.map((note) => (
+                    <NoteCard
+                      key={note.id}
+                      note={note}
+                      onUpdateNote={handleUpdateNote}
+                      onDeleteNote={handleDeleteNote}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </main>
       </div>

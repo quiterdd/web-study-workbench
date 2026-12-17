@@ -55,7 +55,8 @@ export const DEFAULT_USER_SETTINGS: Readonly<UserSettings> = {
     endpoint: '',
     username: '',
     password: '',
-    remotePath: '/web-study-workbench/notes.json',
+    remotePath: '/StudyHighlighter/',
+    autoSync: false,
   },
   ai: {
     enabled: false,
@@ -113,6 +114,7 @@ export interface NoteStorageRepository {
   listPageIndex(): Promise<PageIndexEntry[]>;
   getAllNotes(options?: QueryNotesOptions): Promise<StudyNote[]>;
   upsertNotes(notes: StudyNote[]): Promise<void>;
+  replaceAllNotes(notes: StudyNote[]): Promise<void>;
   getSettings(): Promise<UserSettings>;
   saveSettings(patch: {
     theme?: UserSettings['theme'];
@@ -399,6 +401,38 @@ export function createNoteStorage(
     await storageArea.set({ [STORAGE_KEYS.pagesIndex]: pagesIndex });
   }
 
+  async function replaceAllNotes(notes: StudyNote[]): Promise<void> {
+    // Remove all existing note records and page buckets before writing snapshot notes
+    const existingPages = await readPagesIndexMap();
+    const existingUrls = Object.keys(existingPages);
+    const keysToRemove: string[] = [];
+
+    if (existingUrls.length > 0) {
+      const pageKeys = existingUrls.map(getPageStorageKey);
+      const buckets = await storageArea.get(pageKeys);
+      for (const pageKey of pageKeys) {
+        keysToRemove.push(pageKey);
+        const ids = buckets[pageKey];
+        if (Array.isArray(ids)) {
+          for (const id of ids) {
+            if (typeof id === 'string') {
+              keysToRemove.push(getNoteStorageKey(id));
+            }
+          }
+        }
+      }
+    }
+
+    if (keysToRemove.length > 0) {
+      await storageArea.remove(Array.from(new Set(keysToRemove)));
+    }
+    await storageArea.set({ [STORAGE_KEYS.pagesIndex]: {} });
+
+    if (notes.length > 0) {
+      await upsertNotes(notes);
+    }
+  }
+
   async function getSettings(): Promise<UserSettings> {
     const result = await storageArea.get(STORAGE_KEYS.settings);
     const saved = result[STORAGE_KEYS.settings] as Partial<UserSettings> | undefined;
@@ -446,6 +480,7 @@ export function createNoteStorage(
     listPageIndex,
     getAllNotes,
     upsertNotes,
+    replaceAllNotes,
     getSettings,
     saveSettings,
   };

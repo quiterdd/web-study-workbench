@@ -1,20 +1,27 @@
 import { useEffect, useState } from 'react';
 import {
   BookOpen,
+  Cloud,
+  CloudOff,
   ExternalLink,
   Eye,
   EyeOff,
   Moon,
   PanelRightOpen,
+  RefreshCw,
   Sun,
 } from 'lucide-react';
 import { browser } from 'wxt/browser';
 import { isSupportedPageUrl, normalizeUrl, noteStorage } from '@/core';
 import type {
+  BackgroundRequest,
   BackgroundResponse,
   ContentScriptRequest,
   NoteStatus,
   PageStateData,
+  SyncNowResponseData,
+  SyncState,
+  SyncStatusResponseData,
   ThemePreference,
 } from '@/types';
 import { STATUS_META_LIST } from '../content/statusMeta';
@@ -48,6 +55,10 @@ export default function App() {
   const [highlightsVisible, setHighlightsVisible] = useState(true);
   const [contentReachable, setContentReachable] = useState(false);
   const [themePref, setThemePref] = useState<ThemePreference>('system');
+  const [webdavEnabled, setWebdavEnabled] = useState(false);
+  const [syncState, setSyncState] = useState<SyncState | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [syncHint, setSyncHint] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const resolvedTheme = resolveTheme(themePref);
@@ -59,6 +70,19 @@ export default function App() {
       const settings = await noteStorage.getSettings();
       if (!active) return;
       setThemePref(settings.theme);
+      setWebdavEnabled(settings.webdav.enabled);
+
+      // Query current WebDAV sync status from background
+      try {
+        const statusResp = (await browser.runtime.sendMessage({
+          type: 'SYNC_GET_STATUS',
+        } satisfies BackgroundRequest)) as BackgroundResponse<SyncStatusResponseData>;
+        if (active && statusResp?.ok) {
+          setSyncState(statusResp.data.state);
+        }
+      } catch {
+        // Ignore if background is still waking
+      }
 
       const tabs = await browser.tabs.query({ active: true, currentWindow: true });
       const activeTab = tabs[0];
@@ -142,12 +166,39 @@ export default function App() {
     }
   };
 
-  const handleOpenOptions = async () => {
+  const handleOpenOptions = async (hash = '') => {
+    if (hash) {
+      const optionsUrl = browser.runtime.getURL('/options.html');
+      await browser.tabs.create({ url: `${optionsUrl}${hash}` });
+      return;
+    }
     try {
       await browser.runtime.openOptionsPage();
     } catch {
       const optionsUrl = browser.runtime.getURL('/options.html');
       await browser.tabs.create({ url: optionsUrl });
+    }
+  };
+
+  const handleQuickSync = async () => {
+    setSyncing(true);
+    setSyncHint(null);
+    try {
+      const resp = (await browser.runtime.sendMessage({
+        type: 'SYNC_NOW',
+        force: true,
+      } satisfies BackgroundRequest)) as BackgroundResponse<SyncNowResponseData>;
+
+      if (resp?.ok) {
+        setSyncState(resp.data.state);
+        setSyncHint(resp.data.message);
+      } else {
+        setSyncHint(resp?.error || '同步失败');
+      }
+    } catch {
+      setSyncHint('同步请求失败，请检查 WebDAV 配置');
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -236,6 +287,61 @@ export default function App() {
               ))}
             </div>
           </>
+        )}
+      </section>
+
+      {/* Compact WebDAV Sync Status Indicator */}
+      <section className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/50">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {webdavEnabled ? (
+              <Cloud className="h-3.5 w-3.5 shrink-0 text-blue-500" aria-hidden="true" />
+            ) : (
+              <CloudOff className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+            )}
+            <span className="truncate text-xs text-slate-700 dark:text-slate-200">
+              {!webdavEnabled
+                ? '纯本地模式'
+                : syncState?.status === 'rate_limited'
+                  ? 'WebDAV 限流退避中'
+                  : syncState?.status === 'error'
+                    ? 'WebDAV 同步异常'
+                    : syncState?.lastSyncAt
+                      ? 'WebDAV 已同步'
+                      : 'WebDAV 已就绪'}
+            </span>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            {webdavEnabled ? (
+              <button
+                type="button"
+                onClick={() => void handleQuickSync()}
+                disabled={syncing}
+                title="立即同步"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                <RefreshCw
+                  className={`h-3 w-3 ${syncing ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                {syncing ? '同步中' : '同步'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleOpenOptions('#sync')}
+                className="rounded-lg px-2 py-1 text-[11px] font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40"
+              >
+                配置同步
+              </button>
+            )}
+          </div>
+        </div>
+        {syncHint && (
+          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            {syncHint}
+          </p>
         )}
       </section>
 

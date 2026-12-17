@@ -62,7 +62,10 @@ export interface WebDAVConfig {
   endpoint: string;
   username: string;
   password: string;
+  /** 远程专属目录（如 /StudyHighlighter/），目录下固定保存 notes.json */
   remotePath: string;
+  /** 是否开启变更后 15 秒防抖自动同步（默认关闭，保护坚果云限流） */
+  autoSync: boolean;
 }
 
 export interface AIConfig {
@@ -83,11 +86,34 @@ export interface UserSettings {
   ai: AIConfig;
 }
 
+export type SyncStatusKind =
+  | 'idle'
+  | 'syncing'
+  | 'synced'
+  | 'error'
+  | 'rate_limited';
+
 export interface SyncState {
   deviceId: string;
+  status: SyncStatusKind;
   lastSyncAt: number | null;
+  lastMessage?: string;
   cursor?: string;
   pendingDirtyIds: string[];
+  /** 遇到 429 限流后的退避截止时间戳 */
+  backoffUntil?: number;
+  consecutiveRateLimits?: number;
+}
+
+export interface SyncSnapshot {
+  createdAt: number;
+  noteCount: number;
+  notes: StudyNote[];
+}
+
+export interface SyncSnapshotMeta {
+  createdAt: number;
+  noteCount: number;
 }
 
 export const STORAGE_KEYS = {
@@ -96,4 +122,5 @@ export const STORAGE_KEYS = {
   pagesIndex: 'wsw:index:pages',
   settings: 'wsw:settings',
   syncState: 'wsw:sync:state',
+  syncSnapshot: 'wsw:sync:snapshot',
 } as const;
