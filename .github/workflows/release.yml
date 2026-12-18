@@ -98,6 +98,14 @@ jobs:
         with:
           generate_release_notes: true
           fail_on_unmatched_files: false
+          body: |
+            ### 📦 下载说明（Download Guide）
+
+            | 文件名 | 适用平台 | 安装方式 |
+            | :--- | :--- | :--- |
+            | `*-firefox-signed.xpi` | **Firefox 手机端（Android） & Firefox 桌面端** | Mozilla 官方已签名，手机/电脑火狐直接「从文件安装附加组件」 |
+            | `*-chrome.zip` | **Chrome / Edge 桌面端** | 解压后在 `chrome://extensions/` 开启开发者模式加载 |
+            | `*-firefox.zip` | Firefox 开发者调试包（未签名） | 仅用于 `about:debugging` 临时载入调试 |
           files: |
             .output/*-chrome.zip
             .output/*-firefox.zip

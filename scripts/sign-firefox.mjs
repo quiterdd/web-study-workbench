@@ -92,6 +92,18 @@ if (!skipBuild || !fs.existsSync(path.join(SOURCE_DIR, 'manifest.json'))) {
 
 fs.mkdirSync(ARTIFACTS_DIR, { recursive: true });
 
+const pkg = JSON.parse(
+  fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'),
+);
+const targetXpiName = `${pkg.name}-${pkg.version}-firefox-signed.xpi`;
+
+// Remove stale .xpi files in artifacts dir before signing so we cleanly rename the new one
+for (const existing of fs.readdirSync(ARTIFACTS_DIR)) {
+  if (existing.endsWith('.xpi')) {
+    fs.unlinkSync(path.join(ARTIFACTS_DIR, existing));
+  }
+}
+
 console.log(`🔏 Signing Firefox extension via Mozilla AMO (channel: ${channel})...`);
 runStep(
   resolveBin('web-ext'),
@@ -119,8 +131,13 @@ const xpiFiles = fs
   .sort();
 
 if (xpiFiles.length > 0) {
-  console.log('\n✅ 签名完成！可直接安装到 Firefox 桌面端与 Android 手机端：');
-  for (const file of xpiFiles) {
-    console.log(`   - ${path.join('.output', 'signed', file)}`);
+  // Rename AMO's random hash filename (e.g. 592f506...-0.1.0.xpi) to a readable release filename.
+  // Renaming the outer .xpi file does not affect Mozilla's embedded META-INF digital signature.
+  const producedPath = path.join(ARTIFACTS_DIR, xpiFiles[0]);
+  const renamedPath = path.join(ARTIFACTS_DIR, targetXpiName);
+  if (producedPath !== renamedPath) {
+    fs.renameSync(producedPath, renamedPath);
   }
+  console.log('\n✅ 签名完成！可直接安装到 Firefox 桌面端与 Android 手机端：');
+  console.log(`   - ${path.join('.output', 'signed', targetXpiName)}`);
 }

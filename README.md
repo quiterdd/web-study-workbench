@@ -28,6 +28,16 @@
 
 ## 安装指南
 
+### Release 产物对照表（该下哪个文件？）
+
+前往本仓库 **Releases** 页面，按设备选择对应安装包即可：
+
+| 文件名 | 适用平台 | 说明 |
+| :--- | :--- | :--- |
+| `web-study-workbench-*-firefox-signed.xpi`（或旧版随机前缀 `*.xpi`） | **Firefox Android 手机端 & Firefox 桌面端** | **推荐**：已通过 Mozilla 官方签名，手机和电脑火狐均可直接「从文件安装附加组件」 |
+| `web-study-workbench-*-chrome.zip` | **Chrome / Edge 桌面端** | 解压后在 `chrome://extensions/` 开启「开发者模式」→「加载未打包的扩展程序」 |
+| `web-study-workbench-*-firefox.zip` | Firefox 开发者临时调试 | 未签名包，仅用于桌面端 `about:debugging` 临时载入，**手机火狐请下载 `.xpi`** |
+
 ### 1. Chrome 桌面端安装
 
 **方式 A：直接下载 GitHub Release 压缩包**
@@ -52,13 +62,16 @@ npm run build
 3. 点击 **临时载入附加组件**，选中 `.output/firefox-mv2/manifest.json`。
 
 **Firefox 手机端（Firefox for Android）**
-- **方式 A（最推荐：一键自动签名 `.xpi`）**：
+- **方式 A（最简单：直接下载 Release 中的 `.xpi`）**：
+  1. 在本仓库 **Releases** 页面下载已签名的 `web-study-workbench-*-firefox-signed.xpi`（如 `v0.1.0` 中的 `.xpi` 文件）并保存到安卓手机。
+  2. 打开手机版 **Firefox** → 进入 **设置 → 关于 Firefox**，连续点击 Firefox Logo 5 次开启调试选项。
+  3. 返回设置页面 → 点击 **从文件安装附加组件**，选中刚下载的 `.xpi` 文件即可完成安装。
+- **方式 B（开发者本地自行签名 `.xpi`）**：
   1. 前往 [Mozilla AMO API 密钥页](https://addons.mozilla.org/developers/addon/api/key/) 生成 `JWT issuer` 与 `JWT secret`。
   2. 复制 [.env.example](./.env.example) 为 `.env.local`（已被 `.gitignore` 忽略，不会上传仓库），填入上述两个密钥。
-  3. 在终端执行 `npm run sign:firefox`，1~3 分钟后即可在 `.output/signed/` 下直接拿到签名好的 `.xpi` 文件。
-  4. 传到安卓手机，在手机版 Firefox（设置 → 关于 Firefox 连续点击 Logo 5 次开启调试 → 扩展页选择 **从文件安装附加组件**）选中 `.xpi` 安装即可。
-  - **GitHub Actions 自动发版签名**：在 GitHub 仓库的 `Settings → Secrets and variables → Actions` 中添加 `AMO_JWT_ISSUER` 与 `AMO_JWT_SECRET` 后，每次推送 `v*` Tag 时 CI 会自动签出 `.xpi` 并附带在 GitHub Release 中。
-- **方式 B（桌面模拟验收）**：在桌面浏览器按 `F12` 开启设备模拟器（`Ctrl + Shift + M`，宽度 `< 640px`），即可体验底部安全区划词栏与底部半屏抽屉。
+  3. 在终端执行 `npm run sign:firefox`，1~3 分钟后即可在 `.output/signed/` 下直接拿到 `web-study-workbench-*-firefox-signed.xpi`。
+  - **GitHub Actions 自动发版签名**：在 GitHub 仓库的 `Settings → Secrets and variables → Actions` 中添加 `AMO_JWT_ISSUER` 与 `AMO_JWT_SECRET` 后，每次推送 `v*` Tag 时 CI 会自动签出规范命名的 `.xpi` 并附带下载说明表发布到 GitHub Release。
+- **方式 C（桌面模拟验收）**：在桌面浏览器按 `F12` 开启设备模拟器（`Ctrl + Shift + M`，宽度 `< 640px`），即可体验底部安全区划词栏与底部半屏抽屉。
 
 ---
 
