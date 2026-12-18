@@ -34,7 +34,7 @@
 
 | 文件名 | 适用平台 | 说明 |
 | :--- | :--- | :--- |
-| `web-study-workbench-*-firefox-signed.xpi`（或旧版随机前缀 `*.xpi`） | **Firefox Android 手机端 & Firefox 桌面端** | **推荐**：已通过 Mozilla 官方签名，手机和电脑火狐均可直接「从文件安装附加组件」 |
+| `web-study-workbench-*-firefox-signed.xpi` | **Firefox Android 手机端 & Firefox 桌面端** | **推荐**：已通过 Mozilla 官方签名，手机和电脑火狐均可直接「从文件安装附加组件」 |
 | `web-study-workbench-*-chrome.zip` | **Chrome / Edge 桌面端** | 解压后在 `chrome://extensions/` 开启「开发者模式」→「加载未打包的扩展程序」 |
 | `web-study-workbench-*-firefox.zip` | Firefox 开发者临时调试 | 未签名包，仅用于桌面端 `about:debugging` 临时载入，**手机火狐请下载 `.xpi`** |
 
@@ -63,7 +63,7 @@ npm run build
 
 **Firefox 手机端（Firefox for Android）**
 - **方式 A（最简单：直接下载 Release 中的 `.xpi`）**：
-  1. 在本仓库 **Releases** 页面下载已签名的 `web-study-workbench-*-firefox-signed.xpi`（如 `v0.1.0` 中的 `.xpi` 文件）并保存到安卓手机。
+  1. 在本仓库 **Releases** 页面下载已签名的 `web-study-workbench-*-firefox-signed.xpi` 并保存到安卓手机。
   2. 打开手机版 **Firefox** → 进入 **设置 → 关于 Firefox**，连续点击 Firefox Logo 5 次开启调试选项。
   3. 返回设置页面 → 点击 **从文件安装附加组件**，选中刚下载的 `.xpi` 文件即可完成安装。
 - **方式 B（开发者本地自行签名 `.xpi`）**：
